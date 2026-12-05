@@ -1,55 +1,17 @@
-import {env} from 'cloudflare:workers';
 import {videoByteRange,videoChunkSize,videoFileLimit} from '@/lib/reading-video';
-import {readingVideoAsset,readingVideoDb,videoId,type LessonRow} from '@/lib/reading-video-store';
+import {readingVideoDb,videoId,type LessonRow} from '@/lib/reading-video-store';
 
 import {readReadingMultipart} from '@/lib/reading-video-storage';
 
 export const dynamic='force-dynamic';
 const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'};
 
-async function serveAsset(request:Request,{path,size}:{path:string;size:number},originalUrl:string,head:boolean){
- const range=videoByteRange(request.headers.get('range'),size);
- if(!range) return new Response(null,{status:416,headers:{...common,'Content-Range':`bytes */${size}`}});
- const asset=await env.ASSETS?.fetch(new Request(new URL(path,request.url),{method:head?'HEAD':'GET'}));
- if(!asset?.ok||(!head&&!asset.body)){
-  await asset?.body?.cancel();
-  return Response.redirect(originalUrl,302);
- }
- const {start,end,partial}=range;
- const length=end-start+1;
- const headers={...common,'Content-Type':'video/mp4','Content-Length':String(length),
-  ...(partial?{'Content-Range':`bytes ${start}-${end}/${size}`}:{})};
- if(head||!partial) return new Response(head?null:asset.body,{status:partial?206:200,headers});
-
- const source=asset.body!.getReader();
- const {readable,writable}=new FixedLengthStream(length);
- const sink=writable.getWriter();
- async function writeRange(){
-  let offset=0;
-  try {
-   while(offset<=end){
-    const {done,value}=await source.read();
-    if(done) break;
-    const from=Math.max(0,start-offset),to=Math.min(value.length,end-offset+1);
-    if(from<to) await sink.write(value.subarray(from,to));
-    offset+=value.length;
-   }
-   await sink.close();
-  } catch(error){await sink.abort(error).catch(()=>{});}
-  finally{await source.cancel().catch(()=>{});}
- }
- void writeRange();
- return new Response(readable,{status:206,headers});
-}
-
 async function media(request:Request,head:boolean){
  const id=new URL(request.url).searchParams.get('id');
  if(!videoId(id)) return new Response(null,{status:404,headers:common});
  try {
   const db=await readingVideoDb();
-  const item=await db.prepare('SELECT mime,file_size,source_url FROM reading_video_lessons WHERE id=? AND ready=1 AND published=1').bind(id).first<Pick<LessonRow,'mime'|'file_size'|'source_url'>>();
-  const asset=readingVideoAsset(item?.source_url??null);
-  if(asset&&item?.source_url) return await serveAsset(request,asset,item.source_url,head);
+  const item=await db.prepare('SELECT mime,file_size FROM reading_video_lessons WHERE id=? AND ready=1 AND published=1 AND mime IS NOT NULL').bind(id).first<Pick<LessonRow,'mime'|'file_size'>>();
   if(!item?.mime) return new Response(null,{status:404,headers:common});
   const range=videoByteRange(request.headers.get('range'),item.file_size);
   if(!range) return new Response(null,{status:416,headers:{...common,'Content-Range':`bytes */${item.file_size}`}});

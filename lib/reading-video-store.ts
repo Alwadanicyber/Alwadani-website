@@ -47,17 +47,10 @@ export type ViewerRow = {
  score:number|null; version:number; reports:string; joined_at:number; updated_at:number;
 };
 
-const originalReadingVideo='https://github.com/Alwadanicyber/Alwadani-website/releases/download/Reading-video-1-A-G/_.TeachCraft.-.Google.Chrome.1448-06-25.16-18-17.mp4';
-const optimizedReadingVideo={path:'/reading/lesson-media/alphabet-a-g.mp4',size:11_221_214};
-
-export function readingVideoAsset(source:string|null){
- return source===originalReadingVideo?optimizedReadingVideo:null;
-}
-
 export function toVideoLesson(row:LessonRow):VideoLesson{
  return {
   id:row.id,title:row.title,letters:row.letters,durationMs:row.duration_ms,published:row.published===1,
-  videoUrl:readingVideoAsset(row.source_url)||!row.source_url?`/api/reading-videos/media?id=${row.id}`:row.source_url,
+  videoUrl:row.source_url??`/api/reading-videos/media?id=${row.id}`,
  };
 }
 

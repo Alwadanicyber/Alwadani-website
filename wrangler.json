@@ -7,9 +7,6 @@
     "nodejs_compat"
   ],
   "workers_dev": true,
-  "assets": {
-    "binding": "ASSETS"
-  },
   "d1_databases": [
     {
       "binding": "DB",
