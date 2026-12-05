@@ -2,6 +2,17 @@ export const videoLetters = ['A','B','C','D','E','F','G'] as const;
 export type VideoLetter = typeof videoLetters[number];
 export const videoChunkSize = 1_500_000;
 export const videoFileLimit = 48_000_000;
+export const videoLargeFileLimit = 5_000_000_000;
+export const videoMultipartChunkSize = 16 * 1024 * 1024;
+
+export type VideoUploadDraft = {
+ id:string; title:string; fileName:string; fileSize:number; received:number;
+};
+
+export function videoFileSignature(bytes:Uint8Array,mime:string|null){
+ if(mime==='video/mp4') return String.fromCharCode(...bytes.slice(4,8))==='ftyp';
+ return mime==='video/webm'&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3;
+}
 export const videoDurationLimit = 30 * 60 * 1000;
 export const videoTypes = ['video/mp4','video/webm'] as const;
 export type WatchRange = [start:number,end:number];

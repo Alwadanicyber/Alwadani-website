@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Copy,Film,RefreshCw} from 'lucide-react';
-import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLetters,videoTypes,type VideoLesson,type WatchProgress} from '@/lib/reading-video';
+import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoTypes,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
 import {videoPost,videoRequest} from '@/app/reading/videos/video-api';
 
 const api='/api/teacher/reading-videos';
@@ -33,31 +33,62 @@ function durationOf(source:string){
  });
 }
 
-async function uploadVideo(file:File,details:Record<string,unknown>,onProgress:(percent:number)=>void){
+function fileLimitLabel(bytes:number){
+ return bytes>=1_000_000_000?`${bytes/1_000_000_000} جيجابايت`:`${bytes/1_000_000} ميغابايت`;
+}
+
+async function fileFingerprint(file:File){
+ const sample=new Blob([
+  JSON.stringify([file.name,file.size,file.lastModified]),
+  file.slice(0,65_536),file.slice(Math.max(0,file.size-65_536)),
+ ]);
+ const hash=await crypto.subtle.digest('SHA-256',await sample.arrayBuffer());
+ return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+
+async function uploadVideo(file:File,details:Record<string,unknown>,onProgress:(percent:number)=>void,resumeId?:string){
  const mime=/\.mp4$/i.test(file.name)?'video/mp4':/\.webm$/i.test(file.name)?'video/webm':file.type;
- if(!videoTypes.includes(mime as typeof videoTypes[number])||file.size<16||file.size>videoFileLimit){
-  throw new Error('اختر فيديو MP4 أو WebM لا يتجاوز ٤٨ ميغابايت.');
+ if(!videoTypes.includes(mime as typeof videoTypes[number])||file.size<16||file.size>videoLargeFileLimit){
+  throw new Error('اختر ملف فيديو MP4 أو WebM صالحًا.');
  }
- const pending=await videoPost<{id:string;chunkSize:number}>(api,{...details,action:'begin',size:file.size,mime});
+ const large=file.size>videoFileLimit;
+ const fingerprint=large?await fileFingerprint(file):undefined;
+ const pending=await videoPost<{id:string;chunkSize:number;received:number}>(api,resumeId
+  ?{action:'resume',id:resumeId,size:file.size,fingerprint}
+  :{...details,action:'begin',fileName:file.name,size:file.size,mime,fingerprint});
+ const expected=large?videoMultipartChunkSize:videoChunkSize;
  try {
-  if(pending.chunkSize!==videoChunkSize) throw new Error('أعد فتح الصفحة ثم ارفع الفيديو.');
-  for(let offset=0,part=0;offset<file.size;offset+=videoChunkSize,part++){
-   const piece=file.slice(offset,offset+videoChunkSize);
+  if(pending.chunkSize!==expected||!Number.isSafeInteger(pending.received)||pending.received<0||pending.received>file.size||
+    (pending.received!==file.size&&pending.received%pending.chunkSize!==0)){
+   throw new Error('أعد فتح الصفحة ثم استكمل الرفع.');
+  }
+  onProgress(Math.min(99,Math.floor(pending.received*100/file.size)));
+  for(let offset=pending.received;offset<file.size;offset+=pending.chunkSize){
+   const part=offset/pending.chunkSize;
+   const piece=file.slice(offset,offset+pending.chunkSize);
    const send=()=>videoRequest(`${api}?id=${pending.id}&part=${part}`,{method:'PUT',body:piece});
-   try {await send();} catch {await send();}
+   try {await send();}
+   catch {
+    await new Promise(resolve=>window.setTimeout(resolve,1200));
+    await send();
+   }
    onProgress(Math.min(99,Math.floor((offset+piece.size)*100/file.size)));
   }
   await videoPost(api,{action:'finish',id:pending.id});
   onProgress(100);
   return pending.id;
  } catch(error){
-  await videoPost(api,{action:'cancel',id:pending.id}).catch(()=>{});
+  if(!large) await videoPost(api,{action:'cancel',id:pending.id}).catch(()=>{});
   throw error;
  }
 }
 
 export default function TeacherVideoLessons(){
  const [lessons,setLessons]=useState<VideoLesson[]>([]);
+ const [drafts,setDrafts]=useState<VideoUploadDraft[]>([]);
+ const [fileLimit,setFileLimit]=useState(videoFileLimit);
+ const [resumeId,setResumeId]=useState('');
+ const [resumeFile,setResumeFile]=useState<File|null>(null);
  const [selected,setSelected]=useState('');
  const [rows,setRows]=useState<StudentRow[]>([]);
  const [title,setTitle]=useState('أصوات الحروف A–G');
@@ -71,10 +102,13 @@ export default function TeacherVideoLessons(){
  const [error,setError]=useState('');
  const [refresh,setRefresh]=useState(0);
  const lesson=lessons.find(item=>item.id===selected);
+ const draft=drafts.find(item=>item.id===resumeId);
 
  useEffect(()=>{
   const controller=new AbortController();
-  videoRequest<{lessons:VideoLesson[]}>(api,{signal:controller.signal}).then(data=>setLessons(data.lessons))
+  videoRequest<{lessons:VideoLesson[];fileLimit:number;drafts:VideoUploadDraft[]}>(api,{signal:controller.signal}).then(data=>{
+   setLessons(data.lessons);setFileLimit(data.fileLimit??videoFileLimit);setDrafts(data.drafts??[]);
+  })
    .catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});
   return ()=>controller.abort();
  },[refresh]);
@@ -91,6 +125,15 @@ export default function TeacherVideoLessons(){
   return ()=>{controller.abort();window.clearInterval(timer);};
  },[selected,refresh]);
 
+ function published(id:string){
+  setRows([]);
+  setSelected(id);
+  setResumeId('');
+  setResumeFile(null);
+  setRefresh(value=>value+1);
+  setNotice('نُشر الدرس. يمكنك مشاركة رابطه مع الطلاب.');
+ }
+
  async function save(event:FormEvent<HTMLFormElement>){
   event.preventDefault();
   if(!letters.length){setError('اختر الحروف التي شرحتها.');return;}
@@ -103,8 +146,8 @@ export default function TeacherVideoLessons(){
     if(address.protocol!=='https:'||!(/\.(mp4|webm)$/i).test(address.pathname)){
      throw new Error('أدخل رابط HTTPS مباشرًا لملف MP4 أو WebM.');
     }
-   } else if(file&&file.size>videoFileLimit) {
-    throw new Error('حجم ملف الفيديو يتجاوز ٤٨ ميغابايت.');
+   } else if(file&&file.size>fileLimit) {
+    throw new Error(`حجم الملف يتجاوز الحد المتاح حاليًا وهو ${fileLimitLabel(fileLimit)}.`);
    }
    if(mode==='file'&&file)objectUrl=URL.createObjectURL(file);
    const durationMs=await durationOf(objectUrl??url.trim());
@@ -112,12 +155,20 @@ export default function TeacherVideoLessons(){
    const id=mode==='link'
     ? (await videoPost<{id:string}>(api,{...details,action:'link',url:url.trim()})).id
     : await uploadVideo(file!,details,setPercent);
-   setRows([]);
-   setSelected(id);
+   published(id);
+  } catch(reason){
+   setError((reason as Error).message);
    setRefresh(value=>value+1);
-   setNotice('نُشر الدرس. يمكنك مشاركة رابطه مع الطلاب.');
-  } catch(reason){setError((reason as Error).message);}
-  finally{if(objectUrl)URL.revokeObjectURL(objectUrl);setBusy(false);}
+  } finally{if(objectUrl)URL.revokeObjectURL(objectUrl);setBusy(false);}
+ }
+
+ async function resume(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!draft||!resumeFile)return;
+  setBusy(true);setError('');setNotice('');setPercent(0);
+  try {published(await uploadVideo(resumeFile,{},setPercent,draft.id));}
+  catch(reason){setError((reason as Error).message);setRefresh(value=>value+1);}
+  finally{setBusy(false);}
  }
 
  async function toggle(item:VideoLesson){
@@ -155,12 +206,26 @@ export default function TeacherVideoLessons(){
     <label>مصدر الفيديو <select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}>
      <option value="file">رفع ملف فيديو</option><option value="link">رابط مباشر إلى ملف فيديو</option>
     </select></label>
-    {mode==='file'?<label>ملف MP4 أو WebM حتى ٤٨ ميغابايت <input type="file" accept=".mp4,.webm,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>:
+    {mode==='file'?<label>ملف MP4 أو WebM حتى {fileLimitLabel(fileLimit)} <input type="file" accept=".mp4,.webm,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>:
      <label>الرابط المباشر <input required type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…/lesson.mp4" dir="ltr"/></label>}
     <button className="primary" disabled={busy||!letters.length}>{busy?'جارٍ نشر الدرس…':'انشر الدرس'}</button>
     {busy&&percent>0&&<progress value={percent} max={100} aria-label="تقدم رفع الفيديو"/>}
    </form>
   </section>
+  {drafts.length>0&&<section className="reading-video-admin-card" aria-labelledby="resume-video-title">
+   <h2 id="resume-video-title">استكمال رفع فيديو</h2>
+   <form className="reading-video-form" onSubmit={resume}>
+    <label>اختر عملية الرفع <select value={resumeId} onChange={e=>{setResumeId(e.target.value);setResumeFile(null);}}>
+     <option value="">اختر الفيديو</option>
+     {drafts.map(item=><option key={item.id} value={item.id}>{item.title} · {Math.floor(item.received*100/item.fileSize)}%</option>)}
+    </select></label>
+    {draft&&<label>اختر ملف الفيديو نفسه · <bdi>{draft.fileName}</bdi>
+     <input key={draft.id} required type="file" accept=".mp4,.webm,video/mp4,video/webm" onChange={e=>setResumeFile(e.target.files?.[0]??null)}/>
+    </label>}
+    <button className="primary" disabled={busy||!draft||!resumeFile}>{busy?'جارٍ رفع الفيديو…':'استكمل الرفع'}</button>
+    {busy&&percent>0&&draft&&<progress value={percent} max={100} aria-label="تقدم استكمال الفيديو"/>}
+   </form>
+  </section>}
   <section className="reading-video-admin-card" aria-labelledby="monitor-video-title">
    <h2 id="monitor-video-title">متابعة المشاهدة والنتائج</h2>
    {lessons.length?<div className="reading-video-actions">

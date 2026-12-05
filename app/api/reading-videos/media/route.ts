@@ -1,5 +1,7 @@
-import {videoByteRange,videoChunkSize} from '@/lib/reading-video';
+import {videoByteRange,videoChunkSize,videoFileLimit} from '@/lib/reading-video';
 import {readingVideoDb,videoId,type LessonRow} from '@/lib/reading-video-store';
+
+import {readReadingMultipart} from '@/lib/reading-video-storage';
 
 export const dynamic='force-dynamic';
 const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'};
@@ -20,6 +22,10 @@ async function media(request:Request,head:boolean){
   };
   const status=partial?206:200;
   if(head) return new Response(null,{status,headers});
+  if(item.file_size>videoFileLimit){
+   const object=await readReadingMultipart(id,partial?{offset:start,length:end-start+1}:undefined);
+   return object?new Response(object.body,{status,headers}):new Response(null,{status:404,headers:common});
+  }
   const {readable,writable}=new FixedLengthStream(end-start+1);
   const writer=writable.getWriter();
   async function writeRange(){

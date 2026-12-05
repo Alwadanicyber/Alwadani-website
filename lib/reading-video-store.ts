@@ -16,6 +16,10 @@ const schema=[
   completed INTEGER NOT NULL DEFAULT 0, score INTEGER, scored_at INTEGER,
   version INTEGER NOT NULL DEFAULT 0, reports TEXT NOT NULL DEFAULT '[]',
   joined_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(lesson_id,token_hash))`,
+ `CREATE TABLE IF NOT EXISTS reading_video_multipart(
+  lesson_id TEXT PRIMARY KEY REFERENCES reading_video_lessons(id) ON DELETE CASCADE,
+  upload_id TEXT NOT NULL, file_name TEXT NOT NULL, fingerprint TEXT NOT NULL,
+  parts TEXT NOT NULL DEFAULT '[]', lease TEXT, lease_until INTEGER NOT NULL DEFAULT 0)`,
  'CREATE INDEX IF NOT EXISTS reading_video_rank ON reading_video_viewers(lesson_id,score DESC,scored_at)',
 ];
 const setup=new WeakMap<object,Promise<unknown>>();

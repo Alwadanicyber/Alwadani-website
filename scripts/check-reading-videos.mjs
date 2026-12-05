@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoLetters,videoQuestions} from '../lib/reading-video.ts';
+import {coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions} from '../lib/reading-video.ts';
 
 const banks=new Map();
 const sounds=['æ','b','k','d','ɛ','f','ɡ'];
@@ -48,4 +48,9 @@ assert.deepEqual(videoByteRange('bytes=1499995-1500004',3000000),{start:1499995,
 assert.deepEqual(videoByteRange('bytes=-5',100),{start:95,end:99,partial:true});
 assert.equal(videoByteRange('bytes=100-',100),null);
 assert.equal(videoByteRange('bytes=0-1,3-4',100),null);
-console.log('PASS: 21 sound questions, correct clip routing, individual lesson letters, watch coverage and byte ranges');
+assert(videoLargeFileLimit>1024**3);
+assert(videoMultipartChunkSize>=5*1024**2&&Math.ceil(videoLargeFileLimit/videoMultipartChunkSize)<10_000);
+assert(videoFileSignature(new Uint8Array([0,0,0,32,102,116,121,112]),'video/mp4'));
+assert(!videoFileSignature(new Uint8Array(8),'video/mp4'));
+assert.deepEqual(videoByteRange('bytes=1100000000-1100000127',videoLargeFileLimit),{start:1100000000,end:1100000127,partial:true});
+console.log('PASS: video quiz audio, watch coverage, and multipart and range limits for files above 1 GB');

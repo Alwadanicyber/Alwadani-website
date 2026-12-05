@@ -1,7 +1,12 @@
 import {initiativeBody} from '@/lib/initiatives-core';
 import {teacherAccess} from '@/lib/teacher';
-import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoTypes} from '@/lib/reading-video';
+import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoTypes} from '@/lib/reading-video';
 import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
+
+import {
+ appendReadingMultipart,beginReadingMultipart,cancelReadingMultipart,finishReadingMultipart,
+ listReadingVideoDrafts,readingVideoBucket,ReadingVideoUploadError,resumeReadingMultipart,
+} from '@/lib/reading-video-storage';
 
 export const dynamic='force-dynamic';
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
@@ -18,7 +23,9 @@ export async function GET(request:Request){
   const id=new URL(request.url).searchParams.get('id');
   if(!id){
    const list=await db.prepare('SELECT * FROM reading_video_lessons WHERE ready=1 ORDER BY created_at DESC LIMIT 100').all<LessonRow>();
-   return reply({lessons:list.results.map(toVideoLesson)});
+   const large=Boolean(readingVideoBucket());
+   return reply({lessons:list.results.map(toVideoLesson),fileLimit:large?videoLargeFileLimit:videoFileLimit,
+    drafts:large?await listReadingVideoDrafts(db):[]});
   }
   if(!videoId(id)) return error('الدرس غير موجود.',404);
   const item=await findLesson(db,id);
@@ -57,22 +64,37 @@ export async function POST(request:Request){
     return reply({id},201);
    }
    const size=Number(body.size),mime=body.mime;
-   if(!Number.isSafeInteger(size)||size<16||size>videoFileLimit||!videoTypes.includes(mime as typeof videoTypes[number])){
-    return error('اختر فيديو MP4 أو WebM بحجم لا يتجاوز ٤٨ ميغابايت.');
+   if(!Number.isSafeInteger(size)||size<16||size>videoLargeFileLimit||!videoTypes.includes(mime as typeof videoTypes[number])){
+    return error('اختر فيديو MP4 أو WebM بحجم لا يتجاوز ٥ جيجابايت.');
+   }
+   if(size>videoFileLimit){
+    return reply(await beginReadingMultipart(db,{
+     id,title,letters,duration_ms:duration,mime:mime as string,file_size:size,created_at:now,
+     source_url:null,received:0,ready:0,published:0,
+    },videoText(body.fileName,180),body.fingerprint),201);
    }
    await db.prepare('INSERT INTO reading_video_lessons(id,title,letters,duration_ms,mime,file_size,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,title,letters,duration,mime,size,now).run();
-   return reply({id,chunkSize:videoChunkSize},201);
+   return reply({id,chunkSize:videoChunkSize,received:0},201);
   }
   if(!videoId(body.id)) return error('الدرس غير موجود.',404);
   const item=await findLesson(db,body.id);
   if(!item) return body.action==='cancel'?reply({ok:true}):error('الدرس غير موجود.',404);
+  const multipart=item.file_size>videoFileLimit;
+  if(body.action==='resume'&&multipart){
+   return reply(await resumeReadingMultipart(db,item,body.fingerprint,body.size));
+  }
   if(body.action==='cancel'){
-   await db.prepare('DELETE FROM reading_video_lessons WHERE id=? AND ready=0').bind(item.id).run();
+   if(!item.ready&&multipart) await cancelReadingMultipart(db,item);
+   else await db.prepare('DELETE FROM reading_video_lessons WHERE id=? AND ready=0').bind(item.id).run();
    return reply({ok:true});
   }
   if(body.action==='finish'){
    if(item.ready) return reply({id:item.id});
    if(item.received!==item.file_size) return error('رفع الفيديو غير مكتمل.',409);
+   if(multipart){
+    await finishReadingMultipart(db,item);
+    return reply({id:item.id});
+   }
    const audit=await db.prepare('SELECT COUNT(*) AS parts,SUM(length(bytes)) AS size FROM reading_video_chunks WHERE lesson_id=?').bind(item.id).first<{parts:number;size:number}>();
    if(audit?.size!==item.file_size||audit.parts!==Math.ceil(item.file_size/videoChunkSize)) return error('أجزاء الفيديو غير مكتملة.',409);
    await db.prepare('UPDATE reading_video_lessons SET ready=1,published=1 WHERE id=? AND received=file_size').bind(item.id).run();
@@ -83,14 +105,10 @@ export async function POST(request:Request){
    return reply({ok:true});
   }
   return error('الإجراء غير صالح.');
- } catch {
+ } catch(reason){
+  if(reason instanceof ReadingVideoUploadError) return error(reason.message,reason.status);
   return error('تعذّر حفظ درس الفيديو.',503);
  }
-}
-
-function matchesVideo(bytes:Uint8Array,mime:string|null){
- if(mime==='video/mp4') return String.fromCharCode(...bytes.slice(4,8))==='ftyp';
- return bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3;
 }
 
 export async function PUT(request:Request){
@@ -102,6 +120,11 @@ export async function PUT(request:Request){
   const db=await readingVideoDb();
   const item=await findLesson(db,id);
   if(!item||item.ready) return error('عملية الرفع غير متاحة.',409);
+  if(item.file_size>videoFileLimit){
+   if(!request.body) return error('جزء فارغ.');
+   await appendReadingMultipart(db,item,part,request.body);
+   return reply({ok:true});
+  }
   const offset=part*videoChunkSize,wanted=Math.min(videoChunkSize,item.file_size-offset);
   if(wanted<=0) return error('جزء خارج حجم الملف.');
   const reader=request.body?.getReader();
@@ -115,7 +138,7 @@ export async function PUT(request:Request){
    bytes.set(chunk.value,length);
    length+=chunk.value.length;
   }
-  if(length!==wanted||part===0&&!matchesVideo(bytes,item.mime)) return error('الجزء تالف أو تنسيق الفيديو غير مدعوم.');
+  if(length!==wanted||part===0&&!videoFileSignature(bytes,item.mime)) return error('الجزء تالف أو تنسيق الفيديو غير مدعوم.');
   const hash=await hashTokenFromBytes(bytes);
   const previous=await db.prepare('SELECT hash FROM reading_video_chunks WHERE lesson_id=? AND part=?').bind(id,part).first<{hash:string}>();
   if(previous) return previous.hash===hash?reply({ok:true}):error('الجزء مختلف عن الجزء المحفوظ.',409);
@@ -126,7 +149,8 @@ export async function PUT(request:Request){
   ]);
   if(result[1].meta.changes!==1) return error('تغيّرت عملية الرفع. أعد المحاولة.',409);
   return reply({ok:true});
- } catch {
+ } catch(reason){
+  if(reason instanceof ReadingVideoUploadError) return error(reason.message,reason.status);
   return error('تعذّر رفع جزء من الفيديو.',503);
  }
 }
