@@ -98,18 +98,29 @@ export async function appendReadingMultipart(db:Db,lesson:LessonRow,part:number,
  if(size<=0) throw new ReadingVideoUploadError('جزء خارج حجم الملف.');
  return withMultipartLease(db,lesson.id,async(row,lease)=>{
   const parts=JSON.parse(row.parts) as R2UploadedPart[];
-  if(part<parts.length) return;
+  const deadline=AbortSignal.timeout(10*60_000);
+  if(part<parts.length){
+   await body.pipeTo(new WritableStream(),{signal:deadline});
+   return;
+  }
   if(part!==parts.length) throw new ReadingVideoUploadError('أرسل أجزاء الملف بالترتيب.',409);
   const upload=bucket.resumeMultipartUpload(videoObjectKey(lesson.id),row.upload_id);
   const source=part===0?body.pipeThrough(checkVideoStart(lesson.mime)):body;
   const {readable,writable}=new FixedLengthStream(size);
-  const [saved]=await Promise.all([
-   upload.uploadPart(part+1,readable),
-   source.pipeTo(writable,{signal:AbortSignal.timeout(10*60_000)}),
+  const cancellation=new AbortController();
+  const save=upload.uploadPart(part+1,readable).catch(error=>{
+   cancellation.abort(error);
+   throw error;
+  });
+  const [saved,written]=await Promise.allSettled([
+   save,
+   source.pipeTo(writable,{signal:AbortSignal.any([cancellation.signal,deadline])}),
   ]);
+  if(written.status==='rejected') throw written.reason;
+  if(saved.status==='rejected') throw saved.reason;
   const result=await db.batch([
    db.prepare('UPDATE reading_video_multipart SET parts=? WHERE lesson_id=? AND lease=?')
-    .bind(JSON.stringify([...parts,saved]),lesson.id,lease),
+    .bind(JSON.stringify([...parts,saved.value]),lesson.id,lease),
    db.prepare(`UPDATE reading_video_lessons SET received=? WHERE id=? AND ready=0
      AND EXISTS(SELECT 1 FROM reading_video_multipart WHERE lesson_id=? AND lease=?)`)
     .bind(offset+size,lesson.id,lesson.id,lease),
