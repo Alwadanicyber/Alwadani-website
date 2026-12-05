@@ -48,9 +48,10 @@ export type ViewerRow = {
 };
 
 const originalReadingVideo='https://github.com/Alwadanicyber/Alwadani-website/releases/download/Reading-video-1-A-G/_.TeachCraft.-.Google.Chrome.1448-06-25.16-18-17.mp4';
+const optimizedReadingVideo={path:'/reading/lesson-media/alphabet-a-g.mp4',size:11_221_214};
 
 export function readingVideoAsset(source:string|null){
- return source===originalReadingVideo?'/reading/lesson-media/alphabet-a-g.mp4':null;
+ return source===originalReadingVideo?optimizedReadingVideo:null;
 }
 
 export function toVideoLesson(row:LessonRow):VideoLesson{

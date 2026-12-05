@@ -7,17 +7,13 @@ import {readReadingMultipart} from '@/lib/reading-video-storage';
 export const dynamic='force-dynamic';
 const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'};
 
-async function serveAsset(request:Request,assetPath:string,originalUrl:string,head:boolean){
- const asset=await env.ASSETS?.fetch(new Request(new URL(assetPath,request.url),{method:head?'HEAD':'GET'}));
- const size=Number(asset?.headers.get('content-length'));
- if(!asset?.ok||!Number.isSafeInteger(size)||size<=0||(!head&&!asset.body)){
+async function serveAsset(request:Request,{path,size}:{path:string;size:number},originalUrl:string,head:boolean){
+ const range=videoByteRange(request.headers.get('range'),size);
+ if(!range) return new Response(null,{status:416,headers:{...common,'Content-Range':`bytes */${size}`}});
+ const asset=await env.ASSETS?.fetch(new Request(new URL(path,request.url),{method:head?'HEAD':'GET'}));
+ if(!asset?.ok||(!head&&!asset.body)){
   await asset?.body?.cancel();
   return Response.redirect(originalUrl,302);
- }
- const range=videoByteRange(request.headers.get('range'),size);
- if(!range){
-  await asset.body?.cancel();
-  return new Response(null,{status:416,headers:{...common,'Content-Range':`bytes */${size}`}});
  }
  const {start,end,partial}=range;
  const length=end-start+1;
@@ -52,8 +48,8 @@ async function media(request:Request,head:boolean){
  try {
   const db=await readingVideoDb();
   const item=await db.prepare('SELECT mime,file_size,source_url FROM reading_video_lessons WHERE id=? AND ready=1 AND published=1').bind(id).first<Pick<LessonRow,'mime'|'file_size'|'source_url'>>();
-  const assetPath=readingVideoAsset(item?.source_url??null);
-  if(assetPath&&item?.source_url) return await serveAsset(request,assetPath,item.source_url,head);
+  const asset=readingVideoAsset(item?.source_url??null);
+  if(asset&&item?.source_url) return await serveAsset(request,asset,item.source_url,head);
   if(!item?.mime) return new Response(null,{status:404,headers:common});
   const range=videoByteRange(request.headers.get('range'),item.file_size);
   if(!range) return new Response(null,{status:416,headers:{...common,'Content-Range':`bytes */${item.file_size}`}});
