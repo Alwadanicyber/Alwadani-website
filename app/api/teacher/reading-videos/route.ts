@@ -1,0 +1,136 @@
+import {initiativeBody} from '@/lib/initiatives-core';
+import {teacherAccess} from '@/lib/teacher';
+import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoTypes} from '@/lib/reading-video';
+import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
+
+export const dynamic='force-dynamic';
+const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+const reply=(value:unknown,status=200)=>Response.json(value,{status,headers});
+const error=(message:string,status=400)=>reply({error:message},status);
+type Db=Awaited<ReturnType<typeof readingVideoDb>>;
+const teacherAction=async (r:Request)=>r.headers.get('origin')===new URL(r.url).origin&&await teacherAccess();
+const findLesson=(db:Db,id:string)=>db.prepare('SELECT * FROM reading_video_lessons WHERE id=?').bind(id).first<LessonRow>();
+
+export async function GET(request:Request){
+ try {
+  if(!await teacherAccess()) return error('سجّل الدخول إلى مساحة المعلم.',403);
+  const db=await readingVideoDb();
+  const id=new URL(request.url).searchParams.get('id');
+  if(!id){
+   const list=await db.prepare('SELECT * FROM reading_video_lessons WHERE ready=1 ORDER BY created_at DESC LIMIT 100').all<LessonRow>();
+   return reply({lessons:list.results.map(toVideoLesson)});
+  }
+  if(!videoId(id)) return error('الدرس غير موجود.',404);
+  const item=await findLesson(db,id);
+  if(!item?.ready) return error('الدرس غير موجود.',404);
+  const rows=await db.prepare('SELECT * FROM reading_video_viewers WHERE lesson_id=? ORDER BY score DESC,completed DESC,watched_ms DESC,joined_at ASC LIMIT 500').bind(id).all<ViewerRow>();
+  return reply({rows:rows.results.map(row=>({name:row.name,alias:row.alias,...toWatchProgress(row,item.duration_ms)}))});
+ } catch {
+  return error('تعذّر تحميل دروس الفيديو.',503);
+ }
+}
+
+function directVideo(value:unknown){
+ if(typeof value!=='string'||value.length>1500) return null;
+ try {
+  const url=new URL(value);
+  return url.protocol==='https:'&&!url.username&&!url.password&&/\.(mp4|webm)$/i.test(url.pathname)?url.href:null;
+ } catch {return null;}
+}
+
+export async function POST(request:Request){
+ try {
+  if(!await teacherAction(request)) return error('سجّل الدخول إلى مساحة المعلم.',403);
+  let body:Record<string,unknown>;
+  try {body=await initiativeBody(request);} catch {return error('الطلب غير صالح.');}
+  const db=await readingVideoDb();
+  if(body.action==='begin'||body.action==='link'){
+   const title=videoText(body.title,100),letters=lessonLetters(body.letters),duration=Number(body.durationMs);
+   if(!title||!letters||!Number.isSafeInteger(duration)||duration<1000||duration>videoDurationLimit){
+    return error('أدخل عنوانًا، واختر الحروف، وأرفق فيديو مدته من ثانية إلى ٣٠ دقيقة.');
+   }
+   const id=crypto.randomUUID(),now=Date.now();
+   if(body.action==='link'){
+    const url=directVideo(body.url);
+    if(!url) return error('أدخل رابط HTTPS مباشرًا لملف MP4 أو WebM.');
+    await db.prepare('INSERT INTO reading_video_lessons(id,title,letters,duration_ms,source_url,ready,published,created_at) VALUES(?,?,?,?,?,1,1,?)').bind(id,title,letters,duration,url,now).run();
+    return reply({id},201);
+   }
+   const size=Number(body.size),mime=body.mime;
+   if(!Number.isSafeInteger(size)||size<16||size>videoFileLimit||!videoTypes.includes(mime as typeof videoTypes[number])){
+    return error('اختر فيديو MP4 أو WebM بحجم لا يتجاوز ٤٨ ميغابايت.');
+   }
+   await db.prepare('INSERT INTO reading_video_lessons(id,title,letters,duration_ms,mime,file_size,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,title,letters,duration,mime,size,now).run();
+   return reply({id,chunkSize:videoChunkSize},201);
+  }
+  if(!videoId(body.id)) return error('الدرس غير موجود.',404);
+  const item=await findLesson(db,body.id);
+  if(!item) return body.action==='cancel'?reply({ok:true}):error('الدرس غير موجود.',404);
+  if(body.action==='cancel'){
+   await db.prepare('DELETE FROM reading_video_lessons WHERE id=? AND ready=0').bind(item.id).run();
+   return reply({ok:true});
+  }
+  if(body.action==='finish'){
+   if(item.ready) return reply({id:item.id});
+   if(item.received!==item.file_size) return error('رفع الفيديو غير مكتمل.',409);
+   const audit=await db.prepare('SELECT COUNT(*) AS parts,SUM(length(bytes)) AS size FROM reading_video_chunks WHERE lesson_id=?').bind(item.id).first<{parts:number;size:number}>();
+   if(audit?.size!==item.file_size||audit.parts!==Math.ceil(item.file_size/videoChunkSize)) return error('أجزاء الفيديو غير مكتملة.',409);
+   await db.prepare('UPDATE reading_video_lessons SET ready=1,published=1 WHERE id=? AND received=file_size').bind(item.id).run();
+   return reply({id:item.id});
+  }
+  if(body.action==='publish'&&item.ready&&typeof body.published==='boolean'){
+   await db.prepare('UPDATE reading_video_lessons SET published=? WHERE id=?').bind(body.published?1:0,item.id).run();
+   return reply({ok:true});
+  }
+  return error('الإجراء غير صالح.');
+ } catch {
+  return error('تعذّر حفظ درس الفيديو.',503);
+ }
+}
+
+function matchesVideo(bytes:Uint8Array,mime:string|null){
+ if(mime==='video/mp4') return String.fromCharCode(...bytes.slice(4,8))==='ftyp';
+ return bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3;
+}
+
+export async function PUT(request:Request){
+ try {
+  if(!await teacherAction(request)) return error('الطلب غير مصرح به.',403);
+  const query=new URL(request.url).searchParams;
+  const id=query.get('id'),partText=query.get('part'),part=Number(partText);
+  if(!videoId(id)||partText===null||!/^(0|[1-9]\d*)$/.test(partText)||!Number.isSafeInteger(part)) return error('جزء غير صالح.');
+  const db=await readingVideoDb();
+  const item=await findLesson(db,id);
+  if(!item||item.ready) return error('عملية الرفع غير متاحة.',409);
+  const offset=part*videoChunkSize,wanted=Math.min(videoChunkSize,item.file_size-offset);
+  if(wanted<=0) return error('جزء خارج حجم الملف.');
+  const reader=request.body?.getReader();
+  if(!reader) return error('جزء فارغ.');
+  const bytes=new Uint8Array(wanted);
+  let length=0;
+  while(true){
+   const chunk=await reader.read();
+   if(chunk.done) break;
+   if(length+chunk.value.length>wanted){await reader.cancel();return error('جزء أكبر من المتوقع.',413);}
+   bytes.set(chunk.value,length);
+   length+=chunk.value.length;
+  }
+  if(length!==wanted||part===0&&!matchesVideo(bytes,item.mime)) return error('الجزء تالف أو تنسيق الفيديو غير مدعوم.');
+  const hash=await hashTokenFromBytes(bytes);
+  const previous=await db.prepare('SELECT hash FROM reading_video_chunks WHERE lesson_id=? AND part=?').bind(id,part).first<{hash:string}>();
+  if(previous) return previous.hash===hash?reply({ok:true}):error('الجزء مختلف عن الجزء المحفوظ.',409);
+  if(item.received!==offset) return error('أجزاء الفيديو خارج الترتيب.',409);
+  const result=await db.batch([
+   db.prepare('INSERT OR IGNORE INTO reading_video_chunks(lesson_id,part,bytes,hash) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM reading_video_lessons WHERE id=? AND received=? AND ready=0)').bind(id,part,bytes.buffer,hash,id,offset),
+   db.prepare('UPDATE reading_video_lessons SET received=? WHERE id=? AND received=? AND ready=0 AND EXISTS(SELECT 1 FROM reading_video_chunks WHERE lesson_id=? AND part=? AND hash=?)').bind(offset+wanted,id,offset,id,part,hash),
+  ]);
+  if(result[1].meta.changes!==1) return error('تغيّرت عملية الرفع. أعد المحاولة.',409);
+  return reply({ok:true});
+ } catch {
+  return error('تعذّر رفع جزء من الفيديو.',503);
+ }
+}
+
+async function hashTokenFromBytes(bytes:Uint8Array<ArrayBuffer>){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
+}

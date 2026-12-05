@@ -136,6 +136,7 @@ export default function ReadingCourse(){
   <div className="reading-view-tabs" role="group" aria-label="صفحات دورة القراءة">
    <button type="button" aria-pressed={alphabet} onClick={showAlphabet}>١. لوحة الحروف والأصوات</button>
    <button type="button" aria-pressed={!alphabet} onClick={()=>navigate(0)}>الفصول والاختبارات الصوتية</button>
+   <Link href="/reading/videos" className="reading-video-entry">دروس الفيديو</Link>
   </div>
   {notice&&<p role="status">{notice}</p>}
   {alphabet?<section className="reading-alphabet" aria-labelledby="alphabet-title">

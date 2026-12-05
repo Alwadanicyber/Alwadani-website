@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoLetters,videoQuestions} from '../lib/reading-video.ts';
+
+const banks=new Map();
+const sounds=['æ','b','k','d','ɛ','f','ɡ'];
+function clipBytes(clip){
+ if(!banks.has(clip.bank)){
+  banks.set(clip.bank,JSON.parse(readFileSync(new URL(`../public/reading/voice-v3/${clip.bank}.json`,import.meta.url),'utf8')));
+ }
+ const data=banks.get(clip.bank)[clip.key];
+ assert(data,`Missing audio: ${clip.bank}/${clip.key}`);
+ const bytes=Buffer.from(data,'base64');
+ assert(bytes.length>1000&&((bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0)||bytes.subarray(0,3).toString()==='ID3'));
+ return data;
+}
+
+const questions=videoQuestions('ABCDEFG');
+assert.equal(questions.length,21);
+assert.equal(new Set(questions.map(q=>q.id)).size,21);
+for(const [index,letter] of videoLetters.entries()){
+ const [sound,word,choose]=questions.filter(q=>q.id.endsWith('-'+letter));
+ assert.equal(sound.sound,sounds[index]);
+ assert.equal(sound.audio.key,`sound-${letter.toLowerCase()}`);
+ clipBytes(sound.audio);
+ clipBytes(word.audio);
+ assert.equal(sound.options[sound.answer].label,letter);
+ assert.equal(word.options[word.answer].label,letter);
+ assert.equal(choose.letter,letter);
+ assert.equal(choose.options[choose.answer].audio.key,`word-${choose.example}`);
+ assert.equal(new Set(choose.options.map(option=>clipBytes(option.audio))).size,3);
+}
+assert.equal(videoQuestions('BE').length,6);
+assert.equal(videoQuestions('C').length,3);
+assert.equal(lessonLetters('GBB'),'BG');
+assert.equal(lessonLetters('GX'),null);
+assert.equal(lessonLetters('A<img'),null);
+
+const watched=mergeWatchRanges([[8_000,10_000],[0,3_000],[1_000,2_500]]);
+assert.deepEqual(watched,[[0,3_000],[8_000,10_000]]);
+assert.equal(coveredTime(watched),5_000);
+assert(!isVideoComplete(watched,10_000));
+assert(isVideoComplete(mergeWatchRanges([...watched,[3_000,8_000]]),10_000));
+assert.equal(coveredTime(mergeWatchRanges([...watched,...watched])),5_000);
+assert.equal(readWatchRanges([[0,10_600]],10_000),null);
+assert.deepEqual(readWatchRanges([[9_000,10_100]],10_000),[[9_000,10_000]]);
+assert.deepEqual(videoByteRange('bytes=1499995-1500004',3000000),{start:1499995,end:1500004,partial:true});
+assert.deepEqual(videoByteRange('bytes=-5',100),{start:95,end:99,partial:true});
+assert.equal(videoByteRange('bytes=100-',100),null);
+assert.equal(videoByteRange('bytes=0-1,3-4',100),null);
+console.log('PASS: 21 sound questions, correct clip routing, individual lesson letters, watch coverage and byte ranges');

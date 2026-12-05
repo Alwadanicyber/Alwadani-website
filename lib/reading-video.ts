@@ -1,0 +1,106 @@
+export const videoLetters = ['A','B','C','D','E','F','G'] as const;
+export type VideoLetter = typeof videoLetters[number];
+export const videoChunkSize = 1_500_000;
+export const videoFileLimit = 48_000_000;
+export const videoDurationLimit = 30 * 60 * 1000;
+export const videoTypes = ['video/mp4','video/webm'] as const;
+export type WatchRange = [start:number,end:number];
+
+export type VideoLesson = {
+ id:string; title:string; letters:string; durationMs:number; published:boolean; videoUrl:string;
+};
+
+export type WatchProgress = {
+ coveredMs:number; watchedMs:number; skipped:number; complete:boolean; resumeMs:number; score:number|null;
+};
+
+type Clip = {bank:string; key:string};
+export type VideoQuestion = {
+ id:string; prompt:string; letter?:VideoLetter; audio?:Clip;
+ options:{label:string; audio?:Clip}[];
+};
+type GradedQuestion = VideoQuestion & {answer:number; sound:string; example:string};
+
+// The source clips teach the letter sounds used in this lesson: short A/E and hard C/G.
+const models:Record<VideoLetter,{sound:string; first:string; second:string; secondBank?:string}> = {
+ A:{sound:'æ',first:'ant',second:'apple'},
+ B:{sound:'b',first:'bat',second:'bag'},
+ C:{sound:'k',first:'cat',second:'cap',secondBank:'chapter-1'},
+ D:{sound:'d',first:'dog',second:'duck'},
+ E:{sound:'ɛ',first:'egg',second:'egg'},
+ F:{sound:'f',first:'fish',second:'fish'},
+ G:{sound:'ɡ',first:'gap',second:'goat'},
+};
+
+export function lessonLetters(value:unknown){
+ if(typeof value!=='string'||!value.length||[...value].some(letter=>!videoLetters.includes(letter as VideoLetter))) return null;
+ return videoLetters.filter(letter=>value.includes(letter)).join('');
+}
+
+export function videoQuestions(letters:string):GradedQuestion[]{
+ const selected=videoLetters.filter(letter=>letters.includes(letter));
+ const steps=['sound','word','choose'] as const;
+ return steps.flatMap((step,difficulty)=>selected.map(letter=>{
+  const index=videoLetters.indexOf(letter);
+  const candidates=[...videoLetters.slice(index+1),...videoLetters.slice(0,index)];
+  const others=[...candidates.filter(option=>selected.includes(option)),...candidates.filter(option=>!selected.includes(option))].slice(0,2);
+  const answer=(index+difficulty)%3;
+  const choices=[...others.slice(0,answer),letter,...others.slice(answer)] as VideoLetter[];
+  const model=models[letter];
+  const soundClip:Clip={bank:letter==='A'||letter==='E'?'aep-vowels':'aep-consonants',key:`sound-${letter.toLowerCase()}`};
+  const prompt=step==='sound'?'استمع للصوت واختر حرفه.':step==='word'?'استمع للكلمة واختر حرفها الأول.':'اختر الكلمة التي تبدأ بصوت الحرف.';
+  return {
+   id:`${step}-${letter}`,prompt,answer,sound:model.sound,example:step==='choose'?model.second:model.first,
+   ...(step==='sound'?{audio:soundClip}:step==='word'?{audio:{bank:'alphabet',key:`word-${model.first}`}}:{letter}),
+   options:choices.map((option,i)=>step==='choose'
+    ? {label:`النطق ${i+1}`,audio:{bank:models[option].secondBank??'alphabet',key:`word-${models[option].second}`}}
+    : {label:option}),
+  };
+ }));
+}
+
+export function readWatchRanges(value:unknown,limit:number,max=60):WatchRange[]|null{
+ if(!Array.isArray(value)||value.length>max) return null;
+ const ranges:WatchRange[]=[];
+ for(const pair of value){
+  if(!Array.isArray(pair)||pair.length!==2) return null;
+  const [start,end]=pair;
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>limit+500) return null;
+  if(start<limit) ranges.push([start,Math.min(end,limit)]);
+ }
+ return ranges;
+}
+
+export function mergeWatchRanges(ranges:WatchRange[]){
+ const merged:WatchRange[]=[];
+ for(const [start,end] of [...ranges].sort((a,b)=>a[0]-b[0])){
+  const last=merged.at(-1);
+  if(last&&start<=last[1]) last[1]=Math.max(end,last[1]);
+  else merged.push([start,end]);
+ }
+ return merged;
+}
+
+export function coveredTime(ranges:WatchRange[]){
+ return ranges.reduce((sum,[start,end])=>sum+end-start,0);
+}
+
+export function isVideoComplete(ranges:WatchRange[],durationMs:number){
+ // Allow small gaps caused by the media clock at the start/end and while resuming.
+ return durationMs-coveredTime(ranges)<=Math.min(750,Math.max(125,Math.floor(durationMs*.01)));
+}
+
+export function displayWatchTime(ms:number){
+ const seconds=Math.floor(ms/1000);
+ return `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+}
+
+export function videoByteRange(header:string|null,size:number){
+ if(!header) return {start:0,end:size-1,partial:false};
+ const match=/^bytes=(\d*)-(\d*)$/.exec(header);
+ if(!match||(!match[1]&&!match[2])) return null;
+ const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+ const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=size||start>end) return null;
+ return {start,end,partial:true};
+}
