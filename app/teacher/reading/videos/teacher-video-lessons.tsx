@@ -3,7 +3,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {Copy,Film,RefreshCw,Trash2} from 'lucide-react';
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger} from '@/components/ui/alert-dialog';
-import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoTypes,type TeacherVideoLesson,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
+import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestionsPerLetter,videoTypes,type TeacherVideoLesson,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
 import {videoPost,videoRequest} from '@/app/reading/videos/video-api';
 
 const api='/api/teacher/reading-videos';
@@ -239,7 +239,7 @@ export default function TeacherVideoLessons(){
       <span lang="en">{letter}</span>
      </label>)}</div>
     </fieldset>
-    <p>٣ أسئلة لكل حرف · المجموع {letters.length*3} سؤالًا</p>
+    <p>٤ أسئلة لكل حرف · المجموع {letters.length*videoQuestionsPerLetter} سؤالًا</p>
     <label>مصدر الفيديو <select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}>
      <option value="file">رفع ملف فيديو</option><option value="link">رابط مباشر إلى ملف فيديو</option>
     </select></label>
@@ -290,7 +290,7 @@ export default function TeacherVideoLessons(){
      <td><bdi>{displayWatchTime(row.watchedMs)}</bdi></td>
      <td><bdi>{displayWatchTime(row.coveredMs)} / {displayWatchTime(lesson.durationMs)}</bdi></td>
      <td>{row.skipped}</td>
-     <td>{row.score===null?'لم يختبر':<bdi>{row.score} / {lesson.letters.length*3}</bdi>}</td>
+     <td>{row.score===null?'لم يختبر':<bdi>{row.score} / {row.scoreTotal}</bdi>}</td>
     </tr>)}</tbody>
    </table></div>:<p>لم يبدأ أحد مشاهدة هذا الدرس بعد.</p>)}
    {trash.length>0&&<details className="reading-video-trash">

@@ -24,15 +24,19 @@ export type VideoLesson = {
 export type TeacherVideoLesson = VideoLesson & {createdAt:number};
 
 export type WatchProgress = {
- coveredMs:number; watchedMs:number; skipped:number; complete:boolean; resumeMs:number; score:number|null;
+ coveredMs:number; watchedMs:number; skipped:number; complete:boolean; resumeMs:number;
+ score:number|null; scoreTotal:number|null;
 };
 
 type Clip = {bank:string; key:string};
 export type VideoQuestion = {
- id:string; prompt:string; letter?:VideoLetter; audio?:Clip;
+ id:string; prompt:string; letter?:VideoLetter; word?:string; audio?:Clip;
  options:{label:string; audio?:Clip}[];
 };
 type GradedQuestion = VideoQuestion & {answer:number; sound:string; example:string};
+const soundSteps=['sound','word','choose'] as const;
+export const videoSoundQuestionsPerLetter=soundSteps.length;
+export const videoQuestionsPerLetter=videoSoundQuestionsPerLetter+1;
 
 // The source clips teach the letter sounds used in this lesson: short A/E and hard C/G.
 const models:Record<VideoLetter,{sound:string; first:string; second:string; secondBank?:string}> = {
@@ -45,6 +49,21 @@ const models:Record<VideoLetter,{sound:string; first:string; second:string; seco
  G:{sound:'ɡ',first:'gap',second:'goat'},
 };
 
+const wordPronunciations:Record<VideoLetter,{word:string;choices:readonly [string,string,string]}> = {
+ A:{word:'ant',choices:['at','ant','end']},
+ B:{word:'bag',choices:['pig','big','bag']},
+ C:{word:'cat',choices:['cat','hat','bat']},
+ D:{word:'duck',choices:['dock','duck','dog']},
+ E:{word:'egg',choices:['edge','leg','egg']},
+ F:{word:'fox',choices:['fox','box','fix']},
+ G:{word:'gap',choices:['map','gap','cap']},
+};
+
+const wordClipBanks:Record<string,string> = {
+ at:'video-quiz-words', end:'video-quiz-words', big:'video-quiz-words',
+ dock:'video-quiz-words', edge:'video-quiz-words', fix:'video-quiz-words', cap:'chapter-1',
+};
+
 export function lessonLetters(value:unknown){
  if(typeof value!=='string'||!value.length||[...value].some(letter=>!videoLetters.includes(letter as VideoLetter))) return null;
  return videoLetters.filter(letter=>value.includes(letter)).join('');
@@ -52,8 +71,7 @@ export function lessonLetters(value:unknown){
 
 export function videoQuestions(letters:string):GradedQuestion[]{
  const selected=videoLetters.filter(letter=>letters.includes(letter));
- const steps=['sound','word','choose'] as const;
- return steps.flatMap((step,difficulty)=>selected.map(letter=>{
+ const sounds=soundSteps.flatMap((step,difficulty)=>selected.map(letter=>{
   const index=videoLetters.indexOf(letter);
   const candidates=[...videoLetters.slice(index+1),...videoLetters.slice(0,index)];
   const others=[...candidates.filter(option=>selected.includes(option)),...candidates.filter(option=>!selected.includes(option))].slice(0,2);
@@ -70,6 +88,15 @@ export function videoQuestions(letters:string):GradedQuestion[]{
     : {label:option}),
   };
  }));
+ const words=selected.map(letter=>{
+  const {word,choices}=wordPronunciations[letter];
+  return {
+   id:`pronounce-${letter}`,prompt:'استمع إلى الخيارات واختر النطق الصحيح للكلمة.',
+   word:word[0].toUpperCase()+word.slice(1),answer:choices.indexOf(word),sound:models[letter].sound,example:word,
+   options:choices.map((choice,i)=>({label:`النطق ${i+1}`,audio:{bank:wordClipBanks[choice]??'alphabet',key:`word-${choice}`}})),
+  };
+ });
+ return [...sounds,...words];
 }
 
 export function readWatchRanges(value:unknown,limit:number,max=60):WatchRange[]|null{

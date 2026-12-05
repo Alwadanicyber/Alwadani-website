@@ -1,6 +1,6 @@
 import {initiativeBody} from '@/lib/initiatives-core';
 import {teacherAccess} from '@/lib/teacher';
-import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoTypes,type TeacherVideoLesson} from '@/lib/reading-video';
+import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoSoundQuestionsPerLetter,videoTypes,type TeacherVideoLesson} from '@/lib/reading-video';
 import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
 
 import {
@@ -39,8 +39,10 @@ export async function GET(request:Request){
   if(!videoId(id)) return error('الدرس غير موجود.',404);
   const item=await db.prepare(`SELECT * FROM reading_video_lessons WHERE id=? AND ${activeLesson}`).bind(id).first<LessonRow>();
   if(!item?.ready) return error('الدرس غير موجود.',404);
-  const rows=await db.prepare('SELECT * FROM reading_video_viewers WHERE lesson_id=? ORDER BY score DESC,completed DESC,watched_ms DESC,joined_at ASC LIMIT 500').bind(id).all<ViewerRow>();
-  return reply({rows:rows.results.map(row=>({name:row.name,alias:row.alias,...toWatchProgress(row,item.duration_ms)}))});
+  const rows=await db.prepare(`SELECT * FROM reading_video_viewers WHERE lesson_id=?
+   ORDER BY 1.0*score/COALESCE(score_total,?) DESC,completed DESC,watched_ms DESC,joined_at ASC LIMIT 500`)
+   .bind(id,item.letters.length*videoSoundQuestionsPerLetter).all<ViewerRow>();
+  return reply({rows:rows.results.map(row=>({name:row.name,alias:row.alias,...toWatchProgress(row,item)}))});
  } catch {
   return error('تعذّر تحميل دروس الفيديو.',503);
  }

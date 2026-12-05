@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {canTakeVideoQuiz,coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions} from '../lib/reading-video.ts';
+import {canTakeVideoQuiz,coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions,videoQuestionsPerLetter} from '../lib/reading-video.ts';
 
 const banks=new Map();
 const sounds=['æ','b','k','d','ɛ','f','ɡ'];
@@ -16,10 +16,14 @@ function clipBytes(clip){
 }
 
 const questions=videoQuestions('ABCDEFG');
-assert.equal(questions.length,21);
-assert.equal(new Set(questions.map(q=>q.id)).size,21);
+assert.equal(questions.length,28);
+assert.equal(videoQuestionsPerLetter,4);
+assert.equal(new Set(questions.map(q=>q.id)).size,28);
+assert.deepEqual(questions.slice(0,21).map(q=>q.id),['sound','word','choose'].flatMap(step=>videoLetters.map(letter=>`${step}-${letter}`)));
+assert.deepEqual(questions.slice(21).map(q=>q.id),videoLetters.map(letter=>`pronounce-${letter}`));
+assert.deepEqual(questions.slice(21).map(q=>q.word),['Ant','Bag','Cat','Duck','Egg','Fox','Gap']);
 for(const [index,letter] of videoLetters.entries()){
- const [sound,word,choose]=questions.filter(q=>q.id.endsWith('-'+letter));
+ const [sound,word,choose,pronounce]=questions.filter(q=>q.id.endsWith('-'+letter));
  assert.equal(sound.sound,sounds[index]);
  assert.equal(sound.audio.key,`sound-${letter.toLowerCase()}`);
  clipBytes(sound.audio);
@@ -29,9 +33,12 @@ for(const [index,letter] of videoLetters.entries()){
  assert.equal(choose.letter,letter);
  assert.equal(choose.options[choose.answer].audio.key,`word-${choose.example}`);
  assert.equal(new Set(choose.options.map(option=>clipBytes(option.audio))).size,3);
+ assert.equal(pronounce.options[pronounce.answer].audio.key,`word-${pronounce.word.toLowerCase()}`);
+ assert.equal(new Set(pronounce.options.map(option=>clipBytes(option.audio))).size,3);
 }
-assert.equal(videoQuestions('BE').length,6);
-assert.equal(videoQuestions('C').length,3);
+assert.deepEqual(questions.find(q=>q.id==='pronounce-B').options.map(option=>option.audio.key),['word-pig','word-big','word-bag']);
+assert.deepEqual(videoQuestions('BE').slice(6).map(q=>q.id),['pronounce-B','pronounce-E']);
+assert.equal(videoQuestions('C').length,4);
 assert.equal(lessonLetters('GBB'),'BG');
 assert.equal(lessonLetters('GX'),null);
 assert.equal(lessonLetters('A<img'),null);

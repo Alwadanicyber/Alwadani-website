@@ -32,6 +32,7 @@
  display:grid;gap:.5rem;min-width:6rem;padding:.5rem;border:1px solid var(--rd-line);border-radius:8px;
 }
 .reading-video-choices label {display:flex;align-items:center;gap:.5rem;min-height:36px}
+.reading-video-exam-word {font-size:clamp(1.6rem,4vw,2.15rem);line-height:1.15;justify-self:start}
 .reading-video-feedback {margin-block:.6rem}
 .reading-video-teacher {min-width:0}
 .reading-video-admin-card {margin-top:1rem}

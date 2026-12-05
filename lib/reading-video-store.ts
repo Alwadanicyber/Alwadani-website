@@ -1,5 +1,5 @@
 import {database} from './database';
-import {coveredTime,isVideoComplete,type VideoLesson,type WatchProgress,type WatchRange} from './reading-video';
+import {coveredTime,isVideoComplete,videoSoundQuestionsPerLetter,type VideoLesson,type WatchProgress,type WatchRange} from './reading-video';
 
 const schema=[
  `CREATE TABLE IF NOT EXISTS reading_video_lessons(
@@ -13,7 +13,7 @@ const schema=[
   lesson_id TEXT NOT NULL REFERENCES reading_video_lessons(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL, name TEXT NOT NULL, alias TEXT, ranges TEXT NOT NULL DEFAULT '[]',
   watched_ms INTEGER NOT NULL DEFAULT 0, skips INTEGER NOT NULL DEFAULT 0,
-  completed INTEGER NOT NULL DEFAULT 0, score INTEGER, scored_at INTEGER,
+  completed INTEGER NOT NULL DEFAULT 0, score INTEGER, score_total INTEGER, scored_at INTEGER,
   version INTEGER NOT NULL DEFAULT 0, reports TEXT NOT NULL DEFAULT '[]',
   joined_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(lesson_id,token_hash))`,
  `CREATE TABLE IF NOT EXISTS reading_video_multipart(
@@ -27,11 +27,23 @@ const schema=[
 ];
 const setup=new WeakMap<object,Promise<unknown>>();
 
+async function initializeReadingVideoDb(db:ReturnType<typeof database>){
+ await db.batch(schema.map(sql=>db.prepare(sql)));
+ const hasScoreTotal=async()=>{
+  const {results}=await db.prepare('PRAGMA table_info(reading_video_viewers)').all<{name:string}>();
+  return results.some(column=>column.name==='score_total');
+ };
+ // Existing databases retain their scores. Another Worker can add the column concurrently.
+ if(await hasScoreTotal()) return;
+ try {await db.prepare('ALTER TABLE reading_video_viewers ADD COLUMN score_total INTEGER').run();}
+ catch(error){if(!await hasScoreTotal()) throw error;}
+}
+
 export async function readingVideoDb(){
  const db=database();
  let initialized=setup.get(db);
  if(!initialized){
-  initialized=db.batch(schema.map(sql=>db.prepare(sql))).catch(error=>{setup.delete(db);throw error;});
+  initialized=initializeReadingVideoDb(db).catch(error=>{setup.delete(db);throw error;});
   setup.set(db,initialized);
  }
  await initialized;
@@ -44,7 +56,7 @@ export type LessonRow = {
 };
 export type ViewerRow = {
  name:string; alias:string|null; ranges:string; watched_ms:number; skips:number; completed:number;
- score:number|null; version:number; reports:string; joined_at:number; updated_at:number;
+ score:number|null; score_total:number|null; version:number; reports:string; joined_at:number; updated_at:number;
 };
 
 export function toVideoLesson(row:LessonRow):VideoLesson{
@@ -54,12 +66,13 @@ export function toVideoLesson(row:LessonRow):VideoLesson{
  };
 }
 
-export function toWatchProgress(row:ViewerRow,durationMs:number):WatchProgress{
+export function toWatchProgress(row:ViewerRow,lesson:Pick<LessonRow,'duration_ms'|'letters'>):WatchProgress{
  const ranges=JSON.parse(row.ranges) as WatchRange[];
  const coveredMs=coveredTime(ranges);
  return {
   coveredMs,watchedMs:row.watched_ms,skipped:row.skips,score:row.score,
-  complete:isVideoComplete(ranges,durationMs),
+  scoreTotal:row.score===null?null:row.score_total??lesson.letters.length*videoSoundQuestionsPerLetter,
+  complete:isVideoComplete(ranges,lesson.duration_ms),
   resumeMs:ranges[0]&&ranges[0][0]<=100?ranges[0][1]:0,
  };
 }

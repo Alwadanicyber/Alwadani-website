@@ -7,6 +7,7 @@ Course adaptations: cropped silence, adjusted levels, and encoded MP3. L is the 
 Original recordings:
 ant: https://commons.wikimedia.org/wiki/File:En-us-ant.ogg
 apple: https://commons.wikimedia.org/wiki/File:En-us-apple.ogg
+at: https://commons.wikimedia.org/wiki/File:En-us-at.ogg
 back: https://commons.wikimedia.org/wiki/File:En-us-back.ogg
 bad: https://commons.wikimedia.org/wiki/File:En-us-bad.ogg
 bag: https://commons.wikimedia.org/wiki/File:En-us-bag.ogg
@@ -17,6 +18,7 @@ bear: https://commons.wikimedia.org/wiki/File:En-us-bear.ogg
 beard: https://commons.wikimedia.org/wiki/File:En-us-beard.ogg
 bed: https://commons.wikimedia.org/wiki/File:En-us-bed.ogg
 bell: https://commons.wikimedia.org/wiki/File:En-us-bell.ogg
+big: https://commons.wikimedia.org/wiki/File:En-us-big.ogg
 bird: https://commons.wikimedia.org/wiki/File:En-us-bird.ogg
 blue: https://commons.wikimedia.org/wiki/File:En-us-blue.ogg
 board: https://commons.wikimedia.org/wiki/File:En-us-board.ogg
@@ -54,14 +56,18 @@ cute: https://commons.wikimedia.org/wiki/File:En-us-cute.ogg
 cycle: https://commons.wikimedia.org/wiki/File:En-us-cycle.ogg
 day: https://commons.wikimedia.org/wiki/File:En-us-day.ogg
 deer: https://commons.wikimedia.org/wiki/File:En-us-deer.ogg
+dock: https://commons.wikimedia.org/wiki/File:En-us-dock.ogg
 dog: https://commons.wikimedia.org/wiki/File:En-us-dog.ogg
 drop: https://commons.wikimedia.org/wiki/File:En-us-drop.ogg
 duck: https://commons.wikimedia.org/wiki/File:En-us-duck.ogg
+edge: https://commons.wikimedia.org/wiki/File:En-us-edge.ogg
 egg: https://commons.wikimedia.org/wiki/File:En-us-egg.ogg
+end: https://commons.wikimedia.org/wiki/File:En-us-end.ogg
 feet: https://commons.wikimedia.org/wiki/File:En-us-feet.ogg
 few: https://commons.wikimedia.org/wiki/File:En-us-few.ogg
 field: https://commons.wikimedia.org/wiki/File:En-us-field.ogg
 fish: https://commons.wikimedia.org/wiki/File:En-us-fish.ogg
+fix: https://commons.wikimedia.org/wiki/File:En-us-fix.ogg
 flute: https://commons.wikimedia.org/wiki/File:En-us-flute.ogg
 fly: https://commons.wikimedia.org/wiki/File:En-us-fly.ogg
 foot: https://commons.wikimedia.org/wiki/File:En-us-foot.ogg

@@ -2,13 +2,13 @@
 
 import {useEffect,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
 import {ArrowLeft,Film,Headphones,Trophy} from 'lucide-react';
-import {canTakeVideoQuiz,displayWatchTime,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
+import {canTakeVideoQuiz,displayWatchTime,videoQuestionsPerLetter,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
 import {useReadingAudio} from '../use-reading-audio';
 import {videoPost,videoRequest} from './video-api';
 import {useVideoWatch} from './use-video-watch';
 
 const api='/api/reading-videos';
-type Rank={alias:string;score:number};
+type Rank={alias:string;score:number;scoreTotal:number};
 type Feedback={id:string;correct:boolean;answer:number;sound:string;example:string};
 type Result={score:number;feedback:Feedback[];progress:WatchProgress;leaderboard:Rank[]};
 type LessonData={lesson:VideoLesson;leaderboard:Rank[];progress:WatchProgress|null};
@@ -46,7 +46,7 @@ export default function ReadingVideoLessons({id}:{id?:string}){
     {lessons.map(item=><a key={item.id} href={`/reading/videos?id=${item.id}`} className="reading-video-card">
      <strong>{item.title}</strong>
      <bdi lang="en">{[...item.letters].join(' · ')}</bdi>
-     <span><bdi>{displayWatchTime(item.durationMs)}</bdi> · {item.letters.length*3} سؤالًا</span>
+     <span><bdi>{displayWatchTime(item.durationMs)}</bdi> · {item.letters.length*videoQuestionsPerLetter} سؤالًا</span>
      <span>ابدأ الدرس <ArrowLeft size={15} aria-hidden="true"/></span>
     </a>)}
    </div>
@@ -82,7 +82,7 @@ function VideoLessonPlayer({data}:{data:LessonData}){
   <a className="reading-back" href="/reading/videos">← جميع دروس الفيديو</a>
   <header className="reading-video-heading">
    <Film size={27} aria-hidden="true"/>
-   <div><h1>{lesson.title}</h1><p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*3} سؤالًا</p></div>
+   <div><h1>{lesson.title}</h1><p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*videoQuestionsPerLetter} سؤالًا</p></div>
   </header>
   <div className="reading-video-layout">
    <section className="reading-video-card reading-video-main" aria-label="الفيديو والاختبار">
@@ -97,7 +97,7 @@ function VideoLessonPlayer({data}:{data:LessonData}){
      onExit={()=>setQuestions([])} onResult={result=>{setProgress(result.progress);setRank(result.leaderboard);}}/>:
      <VideoWatchPlayer lesson={lesson} progress={progress} update={setProgress} onStart={start} busy={busy}/>}
    </section>
-   <PublicRanks rank={rank} total={lesson.letters.length*3}/>
+   <PublicRanks rank={rank}/>
   </div>
  </>;
 }
@@ -122,17 +122,17 @@ function VideoWatchPlayer({lesson,progress,update,onStart,busy}:{
  </>;
 }
 
-function PublicRanks({rank,total}:{rank:Rank[];total:number}){
+function PublicRanks({rank}:{rank:Rank[]}){
  return <aside className="reading-video-card reading-video-ranks">
   <h2><Trophy size={20} aria-hidden="true"/> ترتيب هذا الدرس</h2>
-  {rank.length?<ol>{rank.map((row,index)=><li key={index}><span>{row.alias}</span><strong><bdi>{row.score} / {total}</bdi></strong></li>)}</ol>:<p>ستظهر نتائج المختبرين الذين اختاروا لقبًا عامًا.</p>}
+  {rank.length?<ol>{rank.map((row,index)=><li key={index}><span>{row.alias}</span><strong><bdi>{row.score} / {row.scoreTotal}</bdi></strong></li>)}</ol>:<p>ستظهر نتائج المختبرين الذين اختاروا لقبًا عامًا.</p>}
  </aside>;
 }
 
 function VideoSoundExam({lesson,questions,onResult,onExit}:{
  lesson:VideoLesson;questions:VideoQuestion[];onResult:(result:Result)=>void;onExit:()=>void;
 }){
- const {active,notice:audioNotice,play,stop}=useReadingAudio('alphabet',undefined,'aep-consonants');
+ const {active,notice:audioNotice,play,stop}=useReadingAudio('alphabet','video-quiz-words','aep-consonants');
  const [index,setIndex]=useState(0);
  const [answers,setAnswers]=useState<Record<string,number>>({});
  const [heard,setHeard]=useState<Record<string,boolean>>({});
@@ -158,7 +158,7 @@ function VideoSoundExam({lesson,questions,onResult,onExit}:{
  }
  if(result)return <>
   <h2>نتيجة الاختبار</h2>
-  <p className="reading-result" role="status"><strong><bdi>{result.score} / {questions.length}</bdi></strong> · أفضل نتيجة <bdi>{result.progress.score} / {questions.length}</bdi></p>
+  <p className="reading-result" role="status"><strong><bdi>{result.score} / {questions.length}</bdi></strong> · أفضل نتيجة <bdi>{result.progress.score} / {result.progress.scoreTotal}</bdi></p>
   <details><summary>راجع الإجابات</summary><ol className="reading-video-feedback">
    {result.feedback.map(item=><li key={item.id}>{item.correct?'صحيح':'الصوت الصحيح'} · <bdi lang="en">/{item.sound}/ · {item.example}</bdi></li>)}
   </ol></details>
@@ -167,6 +167,7 @@ function VideoSoundExam({lesson,questions,onResult,onExit}:{
  return <form className="reading-video-form" onSubmit={advance}>
   <h2>اختبار أصوات الحروف <bdi>{index+1} / {questions.length}</bdi></h2>
   <p>{question.prompt} {question.letter&&<strong lang="en" dir="ltr">{question.letter}</strong>}</p>
+  {question.word&&<strong className="reading-video-exam-word" lang="en" dir="ltr">{question.word}</strong>}
   {question.audio&&<button className="reading-audio" type="button" aria-pressed={active===question.id}
    onClick={()=>playClip(question.audio!,question.id)}><Headphones size={17} aria-hidden="true"/> استمع</button>}
   <div className="reading-video-choices">
