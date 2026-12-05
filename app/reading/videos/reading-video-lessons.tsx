@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import {useEffect,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
 import {ArrowLeft,Film,Headphones,Trophy} from 'lucide-react';
 import {displayWatchTime,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
@@ -33,9 +32,10 @@ export default function ReadingVideoLessons({id}:{id?:string}){
  },[id]);
 
  return <div className="reading-video-hub">
-  <Link className="reading-back" href="/?grade=general">← الدروس العامة</Link>
+  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Use document navigation while the production Vinext router fails on client transitions. */}
+  <a className="reading-back" href="/?grade=general">← الدروس العامة</a>
   {loading&&<p role="status">جارٍ تحميل دروس الفيديو…</p>}
-  {notice&&<p role="alert">{notice}</p>}
+  {notice&&<p role="alert">{notice}{id&&<> <a href="/reading/videos">جميع دروس الفيديو</a></>}</p>}
   {detail?<VideoLessonPlayer key={detail.lesson.id} data={detail}/>:!id&&<>
    <header className="reading-video-heading">
     <Film size={28} aria-hidden="true"/>
@@ -43,12 +43,12 @@ export default function ReadingVideoLessons({id}:{id?:string}){
    </header>
    {!loading&&!notice&&lessons.length===0&&<p>ستظهر الدروس هنا عند نشرها.</p>}
    <div className="reading-video-cards">
-    {lessons.map(item=><Link key={item.id} href={`/reading/videos?id=${item.id}`} className="reading-video-card">
+    {lessons.map(item=><a key={item.id} href={`/reading/videos?id=${item.id}`} className="reading-video-card">
      <strong>{item.title}</strong>
      <bdi lang="en">{[...item.letters].join(' · ')}</bdi>
      <span><bdi>{displayWatchTime(item.durationMs)}</bdi> · {item.letters.length*3} سؤالًا</span>
      <span>ابدأ الدرس <ArrowLeft size={15} aria-hidden="true"/></span>
-    </Link>)}
+    </a>)}
    </div>
   </>}
  </div>;
@@ -79,7 +79,7 @@ function VideoLessonPlayer({data}:{data:LessonData}){
  }
 
  return <>
-  <Link className="reading-back" href="/reading/videos">← جميع دروس الفيديو</Link>
+  <a className="reading-back" href="/reading/videos">← جميع دروس الفيديو</a>
   <header className="reading-video-heading">
    <Film size={27} aria-hidden="true"/>
    <div><h1>{lesson.title}</h1><p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*3} سؤالًا</p></div>

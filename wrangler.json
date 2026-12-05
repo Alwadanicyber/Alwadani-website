@@ -15,9 +15,6 @@
       "migrations_dir": "drizzle"
     }
   ],
-  "r2_buckets": [
-    { "binding": "READING_VIDEO_BUCKET" }
-  ],
   "observability": {
     "enabled": true
   },

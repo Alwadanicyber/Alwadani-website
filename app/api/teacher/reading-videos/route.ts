@@ -1,6 +1,6 @@
 import {initiativeBody} from '@/lib/initiatives-core';
 import {teacherAccess} from '@/lib/teacher';
-import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoTypes} from '@/lib/reading-video';
+import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoTypes,type TeacherVideoLesson} from '@/lib/reading-video';
 import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
 
 import {
@@ -15,6 +15,11 @@ const error=(message:string,status=400)=>reply({error:message},status);
 type Db=Awaited<ReturnType<typeof readingVideoDb>>;
 const teacherAction=async (r:Request)=>r.headers.get('origin')===new URL(r.url).origin&&await teacherAccess();
 const findLesson=(db:Db,id:string)=>db.prepare('SELECT * FROM reading_video_lessons WHERE id=?').bind(id).first<LessonRow>();
+const activeLesson='NOT EXISTS (SELECT 1 FROM reading_video_trash WHERE lesson_id=reading_video_lessons.id)';
+
+function toTeacherLesson(row:LessonRow):TeacherVideoLesson{
+ return {...toVideoLesson(row),createdAt:row.created_at};
+}
 
 export async function GET(request:Request){
  try {
@@ -22,13 +27,17 @@ export async function GET(request:Request){
   const db=await readingVideoDb();
   const id=new URL(request.url).searchParams.get('id');
   if(!id){
-   const list=await db.prepare('SELECT * FROM reading_video_lessons WHERE ready=1 ORDER BY created_at DESC LIMIT 100').all<LessonRow>();
+   const [list,trash]=await db.batch<LessonRow>([
+    db.prepare(`SELECT * FROM reading_video_lessons WHERE ready=1 AND ${activeLesson} ORDER BY created_at DESC LIMIT 100`),
+    db.prepare(`SELECT l.* FROM reading_video_trash t JOIN reading_video_lessons l ON l.id=t.lesson_id
+     ORDER BY t.deleted_at DESC LIMIT 100`),
+   ]);
    const large=Boolean(readingVideoBucket());
-   return reply({lessons:list.results.map(toVideoLesson),fileLimit:large?videoLargeFileLimit:videoFileLimit,
+   return reply({lessons:list.results.map(toTeacherLesson),trash:trash.results.map(toTeacherLesson),fileLimit:large?videoLargeFileLimit:videoFileLimit,
     drafts:large?await listReadingVideoDrafts(db):[]});
   }
   if(!videoId(id)) return error('الدرس غير موجود.',404);
-  const item=await findLesson(db,id);
+  const item=await db.prepare(`SELECT * FROM reading_video_lessons WHERE id=? AND ${activeLesson}`).bind(id).first<LessonRow>();
   if(!item?.ready) return error('الدرس غير موجود.',404);
   const rows=await db.prepare('SELECT * FROM reading_video_viewers WHERE lesson_id=? ORDER BY score DESC,completed DESC,watched_ms DESC,joined_at ASC LIMIT 500').bind(id).all<ViewerRow>();
   return reply({rows:rows.results.map(row=>({name:row.name,alias:row.alias,...toWatchProgress(row,item.duration_ms)}))});
@@ -100,8 +109,20 @@ export async function POST(request:Request){
    await db.prepare('UPDATE reading_video_lessons SET ready=1,published=1 WHERE id=? AND received=file_size').bind(item.id).run();
    return reply({id:item.id});
   }
+  if(body.action==='delete'&&item.ready){
+   await db.batch([
+    db.prepare('INSERT OR IGNORE INTO reading_video_trash(lesson_id,deleted_at) VALUES(?,?)').bind(item.id,Date.now()),
+    db.prepare('UPDATE reading_video_lessons SET published=0 WHERE id=?').bind(item.id),
+   ]);
+   return reply({ok:true});
+  }
+  if(body.action==='restore'&&item.ready){
+   await db.prepare('DELETE FROM reading_video_trash WHERE lesson_id=?').bind(item.id).run();
+   return reply({ok:true});
+  }
   if(body.action==='publish'&&item.ready&&typeof body.published==='boolean'){
-   await db.prepare('UPDATE reading_video_lessons SET published=? WHERE id=?').bind(body.published?1:0,item.id).run();
+   const result=await db.prepare(`UPDATE reading_video_lessons SET published=? WHERE id=? AND ${activeLesson}`).bind(body.published?1:0,item.id).run();
+   if(!result.meta.changes) return error('استعد الدرس من المحذوفات أولًا.',409);
    return reply({ok:true});
   }
   return error('الإجراء غير صالح.');

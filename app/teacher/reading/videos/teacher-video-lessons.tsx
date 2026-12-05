@@ -1,13 +1,20 @@
 'use client';
 
-import Link from 'next/link';
 import {useEffect,useState,type FormEvent} from 'react';
-import {Copy,Film,RefreshCw} from 'lucide-react';
-import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoTypes,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
+import {Copy,Film,RefreshCw,Trash2} from 'lucide-react';
+import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger} from '@/components/ui/alert-dialog';
+import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoTypes,type TeacherVideoLesson,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
 import {videoPost,videoRequest} from '@/app/reading/videos/video-api';
 
 const api='/api/teacher/reading-videos';
 type StudentRow=WatchProgress&{name:string;alias:string|null};
+const addedAt=new Intl.DateTimeFormat('ar-SA',{calendar:'gregory',dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Riyadh'});
+
+function lessonReference(item:TeacherVideoLesson,items:TeacherVideoLesson[]){
+ const time=addedAt.format(item.createdAt);
+ const duplicate=items.some(other=>other.id!==item.id&&other.title===item.title&&addedAt.format(other.createdAt)===time);
+ return duplicate?`${time} · ${item.id.slice(0,8)}`:time;
+}
 
 function durationOf(source:string){
  return new Promise<number>((resolve,reject)=>{
@@ -84,7 +91,10 @@ async function uploadVideo(file:File,details:Record<string,unknown>,onProgress:(
 }
 
 export default function TeacherVideoLessons(){
- const [lessons,setLessons]=useState<VideoLesson[]>([]);
+ const [lessons,setLessons]=useState<TeacherVideoLesson[]>([]);
+ const [trash,setTrash]=useState<TeacherVideoLesson[]>([]);
+ const [deleteTarget,setDeleteTarget]=useState<TeacherVideoLesson|null>(null);
+ const [deleteError,setDeleteError]=useState('');
  const [drafts,setDrafts]=useState<VideoUploadDraft[]>([]);
  const [fileLimit,setFileLimit]=useState(videoFileLimit);
  const [resumeId,setResumeId]=useState('');
@@ -106,8 +116,8 @@ export default function TeacherVideoLessons(){
 
  useEffect(()=>{
   const controller=new AbortController();
-  videoRequest<{lessons:VideoLesson[];fileLimit:number;drafts:VideoUploadDraft[]}>(api,{signal:controller.signal}).then(data=>{
-   setLessons(data.lessons);setFileLimit(data.fileLimit??videoFileLimit);setDrafts(data.drafts??[]);
+  videoRequest<{lessons:TeacherVideoLesson[];trash:TeacherVideoLesson[];fileLimit:number;drafts:VideoUploadDraft[]}>(api,{signal:controller.signal}).then(data=>{
+   setLessons(data.lessons);setTrash(data.trash);setFileLimit(data.fileLimit??videoFileLimit);setDrafts(data.drafts??[]);
   })
    .catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});
   return ()=>controller.abort();
@@ -180,6 +190,32 @@ export default function TeacherVideoLessons(){
   finally{setBusy(false);}
  }
 
+ async function deleteLesson(){
+  if(!deleteTarget) return;
+  setBusy(true);setDeleteError('');setError('');setNotice('');
+  try {
+   const {id}=deleteTarget;
+   await videoPost(api,{id,action:'delete'});
+   setLessons(previous=>previous.filter(item=>item.id!==id));
+   setSelected('');setRows([]);setDeleteTarget(null);
+   setRefresh(value=>value+1);
+   setNotice('نُقل الدرس إلى المحذوفات. يمكنك استعادته من أسفل الصفحة.');
+  } catch(reason){setDeleteError((reason as Error).message);}
+  finally{setBusy(false);}
+ }
+
+ async function restoreLesson(id:string){
+  setBusy(true);setError('');setNotice('');
+  try {
+   await videoPost(api,{id,action:'restore'});
+   setTrash(previous=>previous.filter(item=>item.id!==id));
+   setRows([]);setSelected(id);
+   setRefresh(value=>value+1);
+   setNotice('تمت استعادة الدرس كدرس مخفي. اضغط «أعد نشر الدرس» حين يكون جاهزًا للطلاب.');
+  } catch(reason){setError((reason as Error).message);}
+  finally{setBusy(false);}
+ }
+
  async function copy(id:string){
   try {
    await navigator.clipboard.writeText(new URL(`/reading/videos?id=${id}`,window.location.href).href);
@@ -187,7 +223,8 @@ export default function TeacherVideoLessons(){
   } catch {setError('تعذّر نسخ الرابط. افتح الدرس وانسخ عنوان الصفحة.');}
  }
 
- return <main className="reading-video-teacher">
+ return <AlertDialog open={deleteTarget!==null} onOpenChange={open=>{if(!open&&!busy)setDeleteTarget(null);}}>
+ <main className="reading-video-teacher">
   <div className="page-heading"><div><h1>دروس الفيديو واختبارات الأصوات</h1><p>انشر فيديو، وحدد الحروف التي شرحتها، وتابع المشاهدة والنتائج لكل درس.</p></div><Film size={40} aria-hidden="true"/></div>
   {error&&<p role="alert" className="teacher-notice">{error}</p>}
   {notice&&<p role="status" className="teacher-notice">{notice}</p>}
@@ -227,17 +264,22 @@ export default function TeacherVideoLessons(){
    </form>
   </section>}
   <section className="reading-video-admin-card" aria-labelledby="monitor-video-title">
-   <h2 id="monitor-video-title">متابعة المشاهدة والنتائج</h2>
+   <h2 id="monitor-video-title">إدارة الدروس ومتابعة النتائج</h2>
    {lessons.length?<div className="reading-video-actions">
-    <label>اختر درسًا <select value={selected} onChange={e=>{setRows([]);setSelected(e.target.value);}}>
+    <label>اختر درسًا <select value={selected} disabled={busy} onChange={e=>{setRows([]);setSelected(e.target.value);}}>
      <option value="">اختر درسًا</option>
-     {lessons.map(item=><option key={item.id} value={item.id}>{item.title}{item.published?'':' · مخفي'}</option>)}
+     {lessons.map(item=><option key={item.id} value={item.id}>{item.title} · {lessonReference(item,lessons)}{item.published?'':' · مخفي'}</option>)}
     </select></label>
     {lesson&&<>
      <button className="secondary compact" type="button" onClick={()=>setRefresh(value=>value+1)}><RefreshCw size={16}/> حدّث النتائج</button>
      {lesson.published&&<button className="secondary compact" type="button" onClick={()=>void copy(lesson.id)}><Copy size={16}/> انسخ رابط الدرس</button>}
      <button className="secondary compact" type="button" disabled={busy} onClick={()=>void toggle(lesson)}>{lesson.published?'أخفِ الدرس':'أعد نشر الدرس'}</button>
-     {lesson.published&&<Link className="secondary compact" href={`/reading/videos?id=${lesson.id}`}>افتح الدرس</Link>}
+     {lesson.published&&<a className="secondary compact" href={`/reading/videos?id=${lesson.id}`}>افتح الدرس</a>}
+     <AlertDialogTrigger asChild>
+      <button className="secondary compact danger" type="button" disabled={busy} onClick={()=>{setDeleteError('');setDeleteTarget(lesson);}}>
+       <Trash2 size={16} aria-hidden="true"/> حذف الدرس
+      </button>
+     </AlertDialogTrigger>
     </>}
    </div>:<p>يظهر سجل المشاهدة هنا بعد نشر أول درس.</p>}
    {lesson&&(rows.length?<div className="reading-video-table" tabIndex={0} role="region" aria-label="جدول متابعة الدرس"><table>
@@ -251,6 +293,30 @@ export default function TeacherVideoLessons(){
      <td>{row.score===null?'لم يختبر':<bdi>{row.score} / {lesson.letters.length*3}</bdi>}</td>
     </tr>)}</tbody>
    </table></div>:<p>لم يبدأ أحد مشاهدة هذا الدرس بعد.</p>)}
+   {trash.length>0&&<details className="reading-video-trash">
+    <summary>الدروس المحذوفة</summary>
+    <ul>{trash.map(item=><li key={item.id}>
+     <div><strong>{item.title}</strong><small>أُضيف في {lessonReference(item,trash)}</small></div>
+     <button className="secondary compact" type="button" disabled={busy} onClick={()=>void restoreLesson(item.id)}>استعادة الدرس</button>
+    </li>)}</ul>
+   </details>}
   </section>
- </main>;
+ </main>
+ <AlertDialogContent className="delete-course-dialog" dir="rtl">
+  <AlertDialogHeader>
+   <AlertDialogTitle>حذف الدرس «{deleteTarget?.title}»؟</AlertDialogTitle>
+   <AlertDialogDescription>
+    {deleteTarget&&<>أُضيف في {lessonReference(deleteTarget,lessons)}. </>}
+    سيختفي الدرس عن الطلاب، ويمكنك استعادته من المحذوفات مع سجل المشاهدة والنتائج.
+   </AlertDialogDescription>
+  </AlertDialogHeader>
+  {deleteError&&<p role="alert" className="delete-course-error">{deleteError}</p>}
+  <AlertDialogFooter>
+   <AlertDialogCancel disabled={busy}>إلغاء</AlertDialogCancel>
+   <AlertDialogAction variant="destructive" disabled={busy} onClick={event=>{event.preventDefault();void deleteLesson();}}>
+    {busy?'جارٍ الحذف…':'حذف الدرس'}
+   </AlertDialogAction>
+  </AlertDialogFooter>
+ </AlertDialogContent>
+ </AlertDialog>;
 }

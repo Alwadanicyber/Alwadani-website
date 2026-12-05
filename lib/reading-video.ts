@@ -21,6 +21,8 @@ export type VideoLesson = {
  id:string; title:string; letters:string; durationMs:number; published:boolean; videoUrl:string;
 };
 
+export type TeacherVideoLesson = VideoLesson & {createdAt:number};
+
 export type WatchProgress = {
  coveredMs:number; watchedMs:number; skipped:number; complete:boolean; resumeMs:number; score:number|null;
 };

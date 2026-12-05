@@ -39,6 +39,12 @@
 .reading-video-table table {width:100%;border-collapse:collapse;text-align:start}
 .reading-video-table :is(td,th) {padding:.55rem;text-align:start;border-bottom:1px solid var(--border);white-space:nowrap}
 .reading-video-table small {display:block}
+.reading-video-actions label,.reading-video-actions select {max-width:100%}
+.reading-video-trash {border-top:1px solid var(--border);padding-top:.75rem}
+.reading-video-trash summary {cursor:pointer;font-weight:600}
+.reading-video-trash ul {display:grid;gap:.75rem;margin:.75rem 0 0;padding:0;list-style:none}
+.reading-video-trash li {display:flex;gap:.6rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.reading-video-trash small {display:block}
 @media(max-width:730px){
  .reading-video-layout {grid-template-columns:minmax(0,1fr)}
  .reading-video-heading {align-items:flex-start}
