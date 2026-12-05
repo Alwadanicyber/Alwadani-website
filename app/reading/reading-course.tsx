@@ -132,11 +132,10 @@ export default function ReadingCourse(){
  }
  const audioControls=<div className="reading-audio-controls"><button type="button" className="reading-audio" onClick={stopPlayback}><Square size={14}/> إيقاف الصوت</button><span role="status" aria-live="polite">{audioNotice}</span></div>;
  return <div className="reading-page" dir="rtl"><SiteHeader/><main id="main-content" className="reading-main">
-  <Link className="reading-back" href="/?grade=general">← العودة إلى الدروس العامة / الأخرى</Link>
+  <Link className="reading-back" href="/teacher/reading">← العودة إلى مواد القراءة للمعلم</Link>
   <div className="reading-view-tabs" role="group" aria-label="صفحات دورة القراءة">
    <button type="button" aria-pressed={alphabet} onClick={showAlphabet}>١. لوحة الحروف والأصوات</button>
    <button type="button" aria-pressed={!alphabet} onClick={()=>navigate(0)}>الفصول والاختبارات الصوتية</button>
-   <Link href="/reading/videos" className="reading-video-entry">دروس الفيديو</Link>
   </div>
   {notice&&<p role="status">{notice}</p>}
   {alphabet?<section className="reading-alphabet" aria-labelledby="alphabet-title">

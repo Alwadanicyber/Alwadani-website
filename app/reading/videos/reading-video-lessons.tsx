@@ -33,10 +33,7 @@ export default function ReadingVideoLessons({id}:{id?:string}){
  },[id]);
 
  return <div className="reading-video-hub">
-  <nav className="reading-view-tabs" aria-label="أقسام القراءة">
-   <Link href="/reading">دورة القراءة العامة</Link>
-   <Link href="/reading/videos" aria-current="page">دروس الفيديو</Link>
-  </nav>
+  <Link className="reading-back" href="/?grade=general">← الدروس العامة</Link>
   {loading&&<p role="status">جارٍ تحميل دروس الفيديو…</p>}
   {notice&&<p role="alert">{notice}</p>}
   {detail?<VideoLessonPlayer key={detail.lesson.id} data={detail}/>:!id&&<>

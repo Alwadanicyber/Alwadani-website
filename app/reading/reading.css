@@ -371,5 +371,3 @@
 .reading-exam-review ol {margin:0;padding-inline-start:24px}
 .reading-exam-review li {margin:6px 0}
 .reading-exam-review li button {margin-inline-end:7px}
-
-.reading-view-tabs .reading-video-entry{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:.65rem 1rem;border:1px solid var(--rd-line);border-radius:10px;color:var(--rd-ink);text-decoration:none}
