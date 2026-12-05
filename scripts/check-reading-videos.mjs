@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions} from '../lib/reading-video.ts';
+import {canTakeVideoQuiz,coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions} from '../lib/reading-video.ts';
 
 const banks=new Map();
 const sounds=['æ','b','k','d','ɛ','f','ɡ'];
@@ -40,6 +40,10 @@ const watched=mergeWatchRanges([[8_000,10_000],[0,3_000],[1_000,2_500]]);
 assert.deepEqual(watched,[[0,3_000],[8_000,10_000]]);
 assert.equal(coveredTime(watched),5_000);
 assert(!isVideoComplete(watched,10_000));
+assert(canTakeVideoQuiz(coveredTime(watched),10_000));
+assert(!canTakeVideoQuiz(coveredTime(watched),10_001));
+assert(canTakeVideoQuiz(5_001,10_001));
+assert(!canTakeVideoQuiz(coveredTime(mergeWatchRanges([[0,3_000],[0,3_000]])),10_000));
 assert(isVideoComplete(mergeWatchRanges([...watched,[3_000,8_000]]),10_000));
 assert.equal(coveredTime(mergeWatchRanges([...watched,...watched])),5_000);
 assert.equal(readWatchRanges([[0,10_600]],10_000),null);

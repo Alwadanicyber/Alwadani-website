@@ -98,6 +98,10 @@ export function coveredTime(ranges:WatchRange[]){
  return ranges.reduce((sum,[start,end])=>sum+end-start,0);
 }
 
+export function canTakeVideoQuiz(coveredMs:number,durationMs:number){
+ return durationMs>0&&coveredMs*2>=durationMs;
+}
+
 export function isVideoComplete(ranges:WatchRange[],durationMs:number){
  // Allow small gaps caused by the media clock at the start/end and while resuming.
  return durationMs-coveredTime(ranges)<=Math.min(750,Math.max(125,Math.floor(durationMs*.01)));

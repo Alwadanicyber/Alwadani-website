@@ -1,6 +1,6 @@
 import {initiativeBody} from '@/lib/initiatives-core';
 import {cookieName,hashToken,identity} from '@/lib/student-session';
-import {coveredTime,isVideoComplete,mergeWatchRanges,readWatchRanges,videoQuestions,type WatchRange} from '@/lib/reading-video';
+import {canTakeVideoQuiz,coveredTime,isVideoComplete,mergeWatchRanges,readWatchRanges,videoQuestions,type WatchRange} from '@/lib/reading-video';
 import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
 
 export const dynamic='force-dynamic';
@@ -96,7 +96,9 @@ export async function POST(request:Request){
   if(!token) return error('ابدأ الدرس أولًا.',403);
   if(body.action==='watch') return await saveWatch(db,item,token,body);
   const student=await viewer(db,item.id,token);
-  if(!student||!isVideoComplete(JSON.parse(student.ranges),item.duration_ms)) return error('شاهد جميع أجزاء الفيديو لفتح الاختبار.',403);
+  if(!student||!canTakeVideoQuiz(coveredTime(JSON.parse(student.ranges)),item.duration_ms)){
+   return error('شاهد ٥٠٪ من مدة الفيديو على الأقل لفتح الاختبار.',403);
+  }
   const questions=videoQuestions(item.letters);
   if(body.action==='quiz'){
    return reply({questions:questions.map(q=>({id:q.id,prompt:q.prompt,letter:q.letter,audio:q.audio,options:q.options}))});

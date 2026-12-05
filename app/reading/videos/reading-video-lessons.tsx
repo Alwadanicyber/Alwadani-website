@@ -2,7 +2,7 @@
 
 import {useEffect,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
 import {ArrowLeft,Film,Headphones,Trophy} from 'lucide-react';
-import {displayWatchTime,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
+import {canTakeVideoQuiz,displayWatchTime,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
 import {useReadingAudio} from '../use-reading-audio';
 import {videoPost,videoRequest} from './video-api';
 import {useVideoWatch} from './use-video-watch';
@@ -116,16 +116,16 @@ function VideoWatchPlayer({lesson,progress,update,onStart,busy}:{
   {notice&&<p role="status">{notice}</p>}
   <p aria-live="polite">المشاهدة <bdi>{progress.complete?100:Math.min(99,percentage)}%</bdi> · <bdi>{displayWatchTime(progress.coveredMs)} / {displayWatchTime(lesson.durationMs)}</bdi>{saving?' · جارٍ الحفظ…':''}</p>
   <progress value={progress.complete?lesson.durationMs:progress.coveredMs} max={lesson.durationMs} aria-label="الأجزاء التي شُوهدت"/>
-  {progress.complete?<button className="reading-primary" type="button" disabled={busy} onClick={()=>{video.current?.pause();onStart();}}>
+  {canTakeVideoQuiz(progress.coveredMs,lesson.durationMs)?<button className="reading-primary" type="button" disabled={busy} onClick={()=>{video.current?.pause();onStart();}}>
    <Headphones size={17} aria-hidden="true"/> {progress.score===null?'ابدأ الاختبار':'أعد الاختبار'}
-  </button>:<p>شاهد كل أجزاء الفيديو لفتح الاختبار. يمكنك الرجوع إلى أي جزء تجاوزته.</p>}
+  </button>:<p>شاهد ٥٠٪ من مدة الفيديو على الأقل لفتح الاختبار. يمكنك الرجوع إلى أي جزء تجاوزته.</p>}
  </>;
 }
 
 function PublicRanks({rank,total}:{rank:Rank[];total:number}){
  return <aside className="reading-video-card reading-video-ranks">
   <h2><Trophy size={20} aria-hidden="true"/> ترتيب هذا الدرس</h2>
-  {rank.length?<ol>{rank.map((row,index)=><li key={index}><span>{row.alias}</span><strong><bdi>{row.score} / {total}</bdi></strong></li>)}</ol>:<p>ستظهر نتائج الممتحنين الذين اختاروا لقبًا عامًا.</p>}
+  {rank.length?<ol>{rank.map((row,index)=><li key={index}><span>{row.alias}</span><strong><bdi>{row.score} / {total}</bdi></strong></li>)}</ol>:<p>ستظهر نتائج المختبرين الذين اختاروا لقبًا عامًا.</p>}
  </aside>;
 }
 
