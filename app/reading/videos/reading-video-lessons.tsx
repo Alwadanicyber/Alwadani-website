@@ -1,8 +1,9 @@
 'use client';
 
-import {useEffect,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
-import {ArrowLeft,Film,Headphones,Trophy} from 'lucide-react';
-import {canTakeVideoQuiz,displayWatchTime,videoLessonName,videoQuestionsPerLetter,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
+import {useEffect,useRef,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
+import Image from 'next/image';
+import {ArrowLeft,Film,Headphones,KeyRound,Play,Trophy} from 'lucide-react';
+import {canTakeVideoQuiz,displayWatchTime,videoQuestionsPerLetter,videoRecordingName,type VideoLesson,type VideoQuestion,type VideoStudent,type WatchProgress} from '@/lib/reading-video';
 import {useReadingAudio} from '../use-reading-audio';
 import {videoPost,videoRequest} from './video-api';
 import {useVideoWatch} from './use-video-watch';
@@ -11,7 +12,8 @@ const api='/api/reading-videos';
 type Rank={alias:string;score:number;scoreTotal:number};
 type Feedback={id:string;correct:boolean;answer:number;sound:string;example:string};
 type Result={score:number;feedback:Feedback[];progress:WatchProgress;leaderboard:Rank[]};
-type LessonData={lesson:VideoLesson;leaderboard:Rank[];progress:WatchProgress|null};
+type LessonData=VideoStudent&{lesson:VideoLesson;leaderboard:Rank[]};
+const previews:Partial<Record<string,string>>={ABCDEFG:'/reading/video-a-g.webp',HIJKLM:'/reading/video-h-m.webp'};
 
 export default function ReadingVideoLessons({id}:{id?:string}){
  const [lessons,setLessons]=useState<VideoLesson[]>([]);
@@ -42,33 +44,64 @@ export default function ReadingVideoLessons({id}:{id?:string}){
     <div><h1>دروس الفيديو</h1><p>شاهد الدرس ثم اختبر قدرتك على تمييز أصوات الحروف.</p></div>
    </header>
    {!loading&&!notice&&lessons.length===0&&<p>ستظهر الدروس هنا عند نشرها.</p>}
-   <div className="reading-video-cards">
-    {lessons.map(item=><a key={item.id} href={`/reading/videos?id=${item.id}`} className="reading-video-card">
-     <strong>{item.number?videoLessonName(item.number):item.title}</strong>
-     {item.number?<span>{item.title}</span>:<bdi lang="en">{[...item.letters].join(' · ')}</bdi>}
-     <span><bdi>{displayWatchTime(item.durationMs)}</bdi> · {item.letters.length*videoQuestionsPerLetter} سؤالًا</span>
-     <span>ابدأ الدرس <ArrowLeft size={15} aria-hidden="true"/></span>
-    </a>)}
-   </div>
+   <ul className="reading-video-cards">
+    {lessons.map(lesson=><li key={lesson.id}><VideoCourseCard lesson={lesson}/></li>)}
+   </ul>
   </>}
  </div>;
+}
+
+function VideoCourseCard({lesson}:{lesson:VideoLesson}){
+ const preview=previews[lesson.letters];
+ return <a href={`/reading/videos?id=${lesson.id}`} className="reading-video-card reading-video-course-card">
+  <h2 className="reading-video-number">{lesson.number?videoRecordingName(lesson.number):lesson.title}</h2>
+  <div className="reading-video-cover" aria-hidden="true">
+   {preview?<Image src={preview} alt="" width={720} height={480} unoptimized/>:<Film size={50}/>}
+   <span className="reading-video-play"><Play size={20} fill="currentColor"/></span>
+  </div>
+  <div className="reading-video-card-info">
+   {lesson.number?<strong>{lesson.title}</strong>:<bdi lang="en">{[...lesson.letters].join(' · ')}</bdi>}
+   <span><bdi>{displayWatchTime(lesson.durationMs)}</bdi> · {lesson.letters.length*videoQuestionsPerLetter} سؤالًا</span>
+   <span className="reading-video-open">شاهد الفيديو <ArrowLeft size={17} aria-hidden="true"/></span>
+  </div>
+ </a>;
 }
 
 function VideoLessonPlayer({data}:{data:LessonData}){
  const {lesson}=data;
  const [progress,setProgress]=useState(data.progress);
+ const [studentName,setStudentName]=useState(data.studentName);
  const [rank,setRank]=useState(data.leaderboard);
  const [name,setName]=useState('');
  const [alias,setAlias]=useState('');
+ const [saveProgress,setSaveProgress]=useState(false);
+ const [restoring,setRestoring]=useState(false);
+ const [loginCode,setLoginCode]=useState('');
+ const [recoveryCode,setRecoveryCode]=useState('');
  const [questions,setQuestions]=useState<VideoQuestion[]>([]);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
 
- async function join(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();setBusy(true);setNotice('');
-  try {setProgress((await videoPost<{progress:WatchProgress}>(api,{id:lesson.id,action:'join',name,alias})).progress);}
+ async function access(body:Record<string,unknown>){
+  setBusy(true);setNotice('');
+  try {
+   const result=await videoPost<VideoStudent>(api,{id:lesson.id,...body});
+   setStudentName(result.studentName);
+   setProgress(current=>body.action==='create-progress-code'?current??result.progress:result.progress);
+   setRecoveryCode(result.recoveryCode??'');
+   setRestoring(false);
+   setLoginCode('');
+  }
   catch(error){setNotice((error as Error).message);}
   finally{setBusy(false);}
+ }
+
+ async function endSession(){
+  setBusy(true);setNotice('');
+  try {
+   await videoPost(api,{id:lesson.id,action:'end-session'});
+   window.location.reload();
+  } catch(error){setNotice((error as Error).message);setBusy(false);}
  }
 
  async function start(){
@@ -82,7 +115,7 @@ function VideoLessonPlayer({data}:{data:LessonData}){
   <a className="reading-back" href="/reading/videos">← جميع دروس الفيديو</a>
   <header className="reading-video-heading">
    <Film size={27} aria-hidden="true"/>
-   <div><h1>{lesson.number?videoLessonName(lesson.number):lesson.title}</h1>
+   <div><h1 className={lesson.number?'reading-video-number':undefined}>{lesson.number?videoRecordingName(lesson.number):lesson.title}</h1>
     {lesson.number&&<p>{lesson.title}</p>}
     <p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*videoQuestionsPerLetter} سؤالًا</p>
    </div>
@@ -90,19 +123,69 @@ function VideoLessonPlayer({data}:{data:LessonData}){
   <div className="reading-video-layout">
    <section className="reading-video-card reading-video-main" aria-label="الفيديو والاختبار">
     {notice&&<p role="alert">{notice}</p>}
-    {!progress?<form className="reading-video-form" onSubmit={join}>
+    {recoveryCode&&<SavedVideoCode code={recoveryCode} onClose={()=>setRecoveryCode('')}/>}
+    {restoring?<form className="reading-video-form" onSubmit={event=>{event.preventDefault();void access({action:'restore-progress',code:loginCode});}}>
+     <h2>استعد تقدّمك</h2>
+     <label>رمز المتابعة <input value={loginCode} onChange={event=>setLoginCode(event.target.value)} required maxLength={64}
+      inputMode="numeric" autoComplete="off" spellCheck={false} dir="ltr" aria-describedby="reading-video-code-help"/></label>
+     <p id="reading-video-code-help">أدخل الرمز الذي أنشأه لك الموقع لتتابع مشاهدتك وتستعيد نتيجتك.</p>
+     <div className="reading-video-actions">
+      <button className="reading-primary" disabled={busy}>{busy?'جارٍ الاستعادة…':'استعد تقدّمي'}</button>
+      <button className="reading-audio" type="button" disabled={busy} onClick={()=>{setRestoring(false);setLoginCode('');setNotice('');}}>رجوع</button>
+     </div>
+    </form>:!progress?<form className="reading-video-form" onSubmit={event=>{event.preventDefault();void access({action:'join',name,alias,saveProgress});}}>
      <h2>ابدأ المشاهدة</h2>
-     <label>اسمك للمعلم <input value={name} onChange={e=>setName(e.target.value)} required minLength={2} maxLength={60} placeholder="الاسم الأول أو اسمك في الصف"/></label>
+     <label>اسمك للمعلم <input value={studentName??name} onChange={e=>setName(e.target.value)} readOnly={Boolean(studentName)} required minLength={2} maxLength={60} placeholder="الاسم الأول أو اسمك في الصف"/></label>
      <label>لقبك للترتيب العام (اختياري) <input value={alias} onChange={e=>setAlias(e.target.value)} maxLength={24} placeholder="اختر لقبًا دون اسمك الكامل"/></label>
      <p>يرى المعلم اسمك ووقت المشاهدة والأجزاء التي شاهدتها. يظهر لقبك ونتيجتك في الترتيب العام عند إدخال لقب.</p>
+     {!studentName&&<label className="reading-video-save-option">
+      <input type="checkbox" checked={saveProgress} onChange={event=>setSaveProgress(event.target.checked)} disabled={busy}/>
+      <span><strong>أريد حفظ تقدّمي على أي جهاز</strong><small>سينشئ لك الموقع رمز متابعة خاصًا تستخدمه عند العودة.</small></span>
+     </label>}
      <button className="reading-primary" disabled={busy}>{busy?'جارٍ بدء الدرس…':'شاهد الفيديو'}</button>
     </form>:questions.length?<VideoSoundExam lesson={lesson} questions={questions}
      onExit={()=>setQuestions([])} onResult={result=>{setProgress(result.progress);setRank(result.leaderboard);}}/>:
      <VideoWatchPlayer lesson={lesson} progress={progress} update={setProgress} onStart={start} busy={busy}/>}
+    {!restoring&&!questions.length&&<div className="reading-video-access-actions reading-video-actions">
+     {studentName?<>
+      <span>متابعة باسم <bdi>{studentName}</bdi></span>
+      <button type="button" className="reading-audio" disabled={busy} onClick={()=>void endSession()}>إنهاء الجلسة على هذا الجهاز</button>
+     </>:<>
+      {progress&&<button type="button" className="reading-audio" disabled={busy} onClick={()=>void access({action:'create-progress-code'})}>
+       <KeyRound size={17} aria-hidden="true"/> أنشئ رمزًا لحفظ تقدّمي
+      </button>}
+      <button type="button" className="reading-audio" disabled={busy} onClick={()=>{setRestoring(true);setNotice('');}}>لديّ رمز متابعة</button>
+     </>}
+    </div>}
    </section>
    <PublicRanks rank={rank}/>
   </div>
  </>;
+}
+
+function SavedVideoCode({code,onClose}:{code:string;onClose:()=>void}){
+ const input=useRef<HTMLInputElement>(null);
+ const [status,setStatus]=useState('');
+ const formatted=code.match(/.{1,4}/g)?.join('-')??code;
+ async function copy(){
+  try {
+   await navigator.clipboard.writeText(formatted);
+   setStatus('نُسخ رمز المتابعة.');
+  } catch {
+   input.current?.focus();input.current?.select();
+   setStatus('حُدّد الرمز. استخدم أمر النسخ في جهازك.');
+  }
+ }
+ return <section className="reading-video-code" aria-label="رمز متابعتك الخاص">
+  <h2><KeyRound size={20} aria-hidden="true"/> رمز متابعتك الخاص</h2>
+  <p>احتفظ به عندك. استخدمه من أي جهاز عبر «لديّ رمز متابعة».</p>
+  <div className="reading-video-actions">
+   <input ref={input} value={formatted} readOnly dir="ltr" aria-label="رمز متابعتك"/>
+   <button type="button" className="reading-audio" onClick={()=>void copy()}>انسخ الرمز</button>
+   <button type="button" className="reading-audio" onClick={onClose}>إخفاء</button>
+  </div>
+  {status&&<p role="status">{status}</p>}
+ </section>;
 }
 
 function VideoWatchPlayer({lesson,progress,update,onStart,busy}:{
@@ -119,6 +202,7 @@ function VideoWatchPlayer({lesson,progress,update,onStart,busy}:{
   {notice&&<p role="status">{notice}</p>}
   <p aria-live="polite">المشاهدة <bdi>{progress.complete?100:Math.min(99,percentage)}%</bdi> · <bdi>{displayWatchTime(progress.coveredMs)} / {displayWatchTime(lesson.durationMs)}</bdi>{saving?' · جارٍ الحفظ…':''}</p>
   <progress value={progress.complete?lesson.durationMs:progress.coveredMs} max={lesson.durationMs} aria-label="الأجزاء التي شُوهدت"/>
+  {progress.score!==null&&<p>أفضل نتيجة محفوظة <strong><bdi>{progress.score} / {progress.scoreTotal}</bdi></strong></p>}
   {canTakeVideoQuiz(progress.coveredMs,lesson.durationMs)?<button className="reading-primary" type="button" disabled={busy} onClick={()=>{video.current?.pause();onStart();}}>
    <Headphones size={17} aria-hidden="true"/> {progress.score===null?'ابدأ الاختبار':'أعد الاختبار'}
   </button>:<p>شاهد ٥٠٪ من مدة الفيديو على الأقل لفتح الاختبار. يمكنك الرجوع إلى أي جزء تجاوزته.</p>}

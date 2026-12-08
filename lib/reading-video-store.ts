@@ -2,6 +2,14 @@ import {database} from './database';
 import {coveredTime,isVideoComplete,videoSoundQuestionsPerLetter,type VideoLesson,type WatchProgress,type WatchRange} from './reading-video';
 
 const schema=[
+ `CREATE TABLE IF NOT EXISTS reading_video_profiles(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE)`,
+ `CREATE TABLE IF NOT EXISTS reading_video_profile_sessions(
+  token_hash TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES reading_video_profiles(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL)`,
+ 'CREATE INDEX IF NOT EXISTS reading_video_profile_sessions_expiry ON reading_video_profile_sessions(expires)',
+ `CREATE TABLE IF NOT EXISTS reading_video_code_attempts(
+  bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)`,
  `CREATE TABLE IF NOT EXISTS reading_video_lessons(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, letters TEXT NOT NULL, duration_ms INTEGER NOT NULL,
   source_url TEXT, mime TEXT, file_size INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0,
@@ -16,7 +24,8 @@ const schema=[
   watched_ms INTEGER NOT NULL DEFAULT 0, skips INTEGER NOT NULL DEFAULT 0,
   completed INTEGER NOT NULL DEFAULT 0, score INTEGER, score_total INTEGER, scored_at INTEGER,
   version INTEGER NOT NULL DEFAULT 0, reports TEXT NOT NULL DEFAULT '[]',
-  joined_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(lesson_id,token_hash))`,
+  joined_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  profile_id TEXT REFERENCES reading_video_profiles(id), PRIMARY KEY(lesson_id,token_hash))`,
  `CREATE TABLE IF NOT EXISTS reading_video_multipart(
   lesson_id TEXT PRIMARY KEY REFERENCES reading_video_lessons(id) ON DELETE CASCADE,
   upload_id TEXT NOT NULL, file_name TEXT NOT NULL, fingerprint TEXT NOT NULL,
@@ -31,17 +40,22 @@ export const nextReadingVideoNumber='(SELECT COALESCE(MAX(lesson_number),0)+1 FR
 
 async function initializeReadingVideoDb(db:ReturnType<typeof database>){
  await db.batch(schema.map(sql=>db.prepare(sql)));
- for(const [table,column] of [['reading_video_viewers','score_total'],['reading_video_lessons','lesson_number']]){
+ for(const [table,column,definition] of [
+  ['reading_video_viewers','score_total','INTEGER'],
+  ['reading_video_lessons','lesson_number','INTEGER'],
+  ['reading_video_viewers','profile_id','TEXT REFERENCES reading_video_profiles(id)'],
+ ]){
   const hasColumn=async()=>{
    const {results}=await db.prepare(`PRAGMA table_info(${table})`).all<{name:string}>();
    return results.some(field=>field.name===column);
   };
   if(await hasColumn()) continue;
-  try {await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER`).run();}
+  try {await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();}
   catch(error){if(!await hasColumn()) throw error;}
  }
  await db.batch([
   db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS reading_video_lesson_number ON reading_video_lessons(lesson_number)'),
+  db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS reading_video_profile_lesson ON reading_video_viewers(profile_id,lesson_id)'),
   db.prepare(`UPDATE reading_video_lessons AS lesson SET lesson_number=legacy.number
    FROM (SELECT id,${nextReadingVideoNumber}-1+ROW_NUMBER() OVER (ORDER BY created_at,id) AS number
     FROM reading_video_lessons WHERE ready=1 AND published=1 AND lesson_number IS NULL) AS legacy
@@ -70,17 +84,19 @@ export function finishReadingVideo(db:ReturnType<typeof database>,id:string){
   lesson_number=COALESCE(lesson_number,${nextReadingVideoNumber}) WHERE id=? AND received=file_size`).bind(id).run();
 }
 export type ViewerRow = {
- name:string; alias:string|null; ranges:string; watched_ms:number; skips:number; completed:number;
+ token_hash:string; name:string; alias:string|null; ranges:string; watched_ms:number; skips:number; completed:number;
  score:number|null; score_total:number|null; version:number; reports:string; joined_at:number; updated_at:number;
 };
 
-const alphabetVideoRelease={
- url:'https://github.com/Alwadanicyber/Alwadani-website/releases/download/Reading-video-1-A-G/_.TeachCraft.-.Google.Chrome.1448-06-25.16-18-17.mp4',
- mime:'video/mp4',size:200_155_647,
-} as const;
+const readingVideoReleases=[
+ {url:'https://github.com/Alwadanicyber/Alwadani-website/releases/download/Reading-video-1-A-G/_.TeachCraft.-.Google.Chrome.1448-06-25.16-18-17.mp4',
+  mime:'video/mp4',size:200_155_647},
+ {url:'https://github.com/Alwadanicyber/Alwadani-website/releases/download/reading-video-H-M/lesson.2.mp4',
+  mime:'video/mp4',size:28_924_548},
+];
 
 export function readingVideoRelease(sourceUrl:string|null){
- return sourceUrl===alphabetVideoRelease.url?alphabetVideoRelease:null;
+ return readingVideoReleases.find(release=>release.url===sourceUrl);
 }
 
 export function toVideoLesson(row:LessonRow):VideoLesson{

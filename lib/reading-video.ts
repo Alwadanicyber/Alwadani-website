@@ -11,6 +11,10 @@ export function videoLessonName(number:number){
  return `الدرس ${lessonOrdinals[number-1]??`رقم ${lessonDigits.format(number)}`} من دورة القراءة`;
 }
 
+export function videoRecordingName(number:number){
+ return `الفيديو ${lessonOrdinals[number-1]??`رقم ${lessonDigits.format(number)}`} من الدورة`;
+}
+
 export const videoChunkSize = 1_500_000;
 export const videoFileLimit = 48_000_000;
 export const videoLargeFileLimit = 5_000_000_000;
@@ -37,6 +41,12 @@ export type TeacherVideoLesson = VideoLesson & {createdAt:number};
 export type WatchProgress = {
  coveredMs:number; watchedMs:number; skipped:number; complete:boolean; resumeMs:number;
  score:number|null; scoreTotal:number|null;
+};
+
+export type VideoStudent = {
+ progress:WatchProgress|null;
+ studentName:string|null;
+ recoveryCode?:string;
 };
 
 type Clip = {bank:string; key:string};

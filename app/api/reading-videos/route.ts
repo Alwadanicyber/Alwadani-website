@@ -1,6 +1,6 @@
 import {initiativeBody} from '@/lib/initiatives-core';
-import {cookieName,hashToken,identity} from '@/lib/student-session';
 import {canTakeVideoQuiz,coveredTime,isVideoComplete,mergeWatchRanges,readWatchRanges,videoQuestions,videoSoundQuestionsPerLetter,type WatchRange} from '@/lib/reading-video';
+import {createVideoProfile,endVideoSession,joinVideoLesson,profileViewer,readingVideoSession,readingVideoViewer,restoreVideoProfile,videoViewerCookie} from '@/lib/reading-video-access';
 import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
 
 export const dynamic='force-dynamic';
@@ -37,8 +37,9 @@ export async function GET(request:Request){
   if(!videoId(id)) return error('الدرس غير موجود.',404);
   const item=await lesson(db,id);
   if(!item) return error('الدرس غير منشور.',404);
-  const [student,leaderboard]=await Promise.all([viewer(db,id,await identity(request,'video-'+id)),board(db,item)]);
-  return reply({lesson:toVideoLesson(item),leaderboard,progress:student?toWatchProgress(student,item):null});
+  const profile=await readingVideoSession(db,request);
+  const [student,leaderboard]=await Promise.all([readingVideoViewer(db,request,id,profile),board(db,item)]);
+  return reply({lesson:toVideoLesson(item),leaderboard,progress:student?toWatchProgress(student,item):null,studentName:profile?.name??null});
  } catch {
   return error('تعذّر تحميل دروس الفيديو. حاول مرة أخرى.',503);
  }
@@ -81,25 +82,43 @@ export async function POST(request:Request){
  if(!videoId(body.id)) return error('الدرس غير موجود.',404);
  try {
   const db=await readingVideoDb();
+  const profile=await readingVideoSession(db,request);
+  if(body.action==='end-session'){
+   await endVideoSession(db,profile);
+   return reply({ok:true},200,videoViewerCookie(request,''));
+  }
   const item=await lesson(db,body.id);
   if(!item) return error('الدرس غير منشور.',404);
-  const course='video-'+item.id;
-  const token=await identity(request,course);
-  if(body.action==='join'){
-   const current=await viewer(db,item.id,token);
-   if(current) return reply({progress:toWatchProgress(current,item)});
-   const name=videoText(body.name,60),alias=videoText(body.alias,24);
-   if(name.length<2||(/[\p{Cc}\p{Cf}]/u).test(name)||alias&&!/^[\p{L}\p{N} _-]{2,24}$/u.test(alias)) return error('أدخل اسمًا للمعلم، ولقبًا من حرفين إلى ٢٤ حرفًا إذا رغبت في الظهور في الترتيب العام.');
-   const raw=crypto.randomUUID(),now=Date.now();
-   await db.prepare('INSERT INTO reading_video_viewers(lesson_id,token_hash,name,alias,joined_at,updated_at) VALUES(?,?,?,?,?,?)').bind(item.id,await hashToken(raw),name,alias||null,now,now).run();
-   const secure=new URL(request.url).protocol==='https:'?'; Secure':'';
-   return reply({progress:{coveredMs:0,watchedMs:0,skipped:0,complete:false,resumeMs:0,score:null,scoreTotal:null}},201,
-    `${cookieName(course)}=${raw}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${secure}`);
+  if(body.action==='restore-progress'){
+   const result=await restoreVideoProfile(db,request,body.code,profile);
+   if(result.status==='limited') return error('محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.',429);
+   if(result.status==='invalid') return error('رمز المتابعة غير صحيح. تحقق من الأرقام وحاول مرة أخرى.');
+   const student=await profileViewer(db,item.id,result.profile.id);
+   return reply({progress:student?toWatchProgress(student,item):null,studentName:result.profile.name},200,
+    videoViewerCookie(request,result.raw));
   }
-  if(!token) return error('ابدأ الدرس أولًا.',403);
+  const student=await readingVideoViewer(db,request,item.id,profile);
+  if(body.action==='join'||body.action==='create-progress-code'){
+   const wantsCode=!profile&&(body.saveProgress===true||body.action==='create-progress-code');
+   if(body.action==='create-progress-code'&&(!student||profile)) return error('لا يمكن إنشاء رمز لهذه الجلسة.',409);
+   if(student&&!wantsCode) return reply({progress:toWatchProgress(student,item),studentName:profile?.name??null});
+   const name=profile?.name??student?.name??videoText(body.name,60);
+   const alias=student?student.alias:videoText(body.alias,24)||null;
+   if(name.length<2||(/[\p{Cc}\p{Cf}]/u).test(name)||alias&&!/^[\p{L}\p{N} _-]{2,24}$/u.test(alias)) return error('أدخل اسمًا للمعلم، ولقبًا من حرفين إلى ٢٤ حرفًا إذا رغبت في الظهور في الترتيب العام.');
+   if(wantsCode){
+    const result=await createVideoProfile(db,request,item,name,alias,student);
+    if(!result) return error('تعذّر إنشاء الرمز. حدّث الصفحة ثم حاول مرة أخرى.',409);
+    return reply({progress:toWatchProgress(result.student,item),studentName:name,recoveryCode:result.code},201,
+     videoViewerCookie(request,result.raw));
+   }
+   const result=await joinVideoLesson(db,item.id,name,alias,profile);
+   return reply({progress:toWatchProgress(result.student,item),studentName:profile?.name??null},201,
+    profile?undefined:videoViewerCookie(request,result.raw,item.id));
+  }
+  if(!student) return error('ابدأ الدرس أولًا.',403);
+  const token=student.token_hash;
   if(body.action==='watch') return await saveWatch(db,item,token,body);
-  const student=await viewer(db,item.id,token);
-  if(!student||!canTakeVideoQuiz(coveredTime(JSON.parse(student.ranges)),item.duration_ms)){
+  if(!canTakeVideoQuiz(coveredTime(JSON.parse(student.ranges)),item.duration_ms)){
    return error('شاهد ٥٠٪ من مدة الفيديو على الأقل لفتح الاختبار.',403);
   }
   const questions=videoQuestions(item.letters);
