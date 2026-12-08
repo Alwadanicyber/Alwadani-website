@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import {BookOpen} from 'lucide-react';
 import {readingChapters} from '@/lib/reading-course';
 import {requireOwner} from '../owner';
@@ -17,7 +16,7 @@ export default async function TeacherReading(){
     <div><h1>مصادر دورة القراءة</h1><p>الدليل الأصلي وصفحات الفصول والنصوص، ومراجع التسجيلات ومقاطع النطق.</p></div>
     <BookOpen size={40} aria-hidden="true"/>
    </div>
-   <div className="course-card-actions"><Link className="secondary" href="/teacher/reading/course">فتح مواد الحروف للمعلم</Link></div>
+   <div className="course-card-actions"><a className="secondary" href="/teacher/reading/course">افتح دورة القراءة الكاملة للشرح</a></div>
    <div className="grade-groups">
     <section aria-labelledby="reading-guide-heading">
      <h2 id="reading-guide-heading">الدليل الأصلي</h2>

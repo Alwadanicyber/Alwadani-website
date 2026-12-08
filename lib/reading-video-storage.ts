@@ -1,6 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {videoFileSignature,videoMultipartChunkSize,type VideoUploadDraft} from './reading-video';
-import {readingVideoDb,type LessonRow} from './reading-video-store';
+import {finishReadingVideo,readingVideoDb,type LessonRow} from './reading-video-store';
 
 type Db=Awaited<ReturnType<typeof readingVideoDb>>;
 type MultipartRow={upload_id:string;file_name:string;fingerprint:string;parts:string};
@@ -142,7 +142,7 @@ export async function finishReadingMultipart(db:Db,lesson:LessonRow){
    object=await bucket.resumeMultipartUpload(key,row.upload_id).complete(parts);
   }
   if(object.size!==lesson.file_size) throw new ReadingVideoUploadError('حجم الفيديو المحفوظ غير مطابق.',409);
-  await db.prepare('UPDATE reading_video_lessons SET ready=1,published=1 WHERE id=? AND received=file_size').bind(lesson.id).run();
+  await finishReadingVideo(db,lesson.id);
  });
 }
 

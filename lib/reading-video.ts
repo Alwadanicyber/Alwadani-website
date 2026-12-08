@@ -1,5 +1,16 @@
-export const videoLetters = ['A','B','C','D','E','F','G'] as const;
+export const videoLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M'] as const;
 export type VideoLetter = typeof videoLetters[number];
+export const videoLessonPresets = [
+ {title:'أصوات الحروف A–G',letters:'ABCDEFG'},
+ {title:'أصوات الحروف H–M',letters:'HIJKLM'},
+];
+const lessonOrdinals=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'];
+const lessonDigits=new Intl.NumberFormat('ar-SA',{numberingSystem:'arab',useGrouping:false});
+
+export function videoLessonName(number:number){
+ return `الدرس ${lessonOrdinals[number-1]??`رقم ${lessonDigits.format(number)}`} من دورة القراءة`;
+}
+
 export const videoChunkSize = 1_500_000;
 export const videoFileLimit = 48_000_000;
 export const videoLargeFileLimit = 5_000_000_000;
@@ -18,7 +29,7 @@ export const videoTypes = ['video/mp4','video/webm'] as const;
 export type WatchRange = [start:number,end:number];
 
 export type VideoLesson = {
- id:string; title:string; letters:string; durationMs:number; published:boolean; videoUrl:string;
+ id:string; number:number|null; title:string; letters:string; durationMs:number; published:boolean; videoUrl:string;
 };
 
 export type TeacherVideoLesson = VideoLesson & {createdAt:number};
@@ -38,15 +49,20 @@ const soundSteps=['sound','word','choose'] as const;
 export const videoSoundQuestionsPerLetter=soundSteps.length;
 export const videoQuestionsPerLetter=videoSoundQuestionsPerLetter+1;
 
-// The source clips teach the letter sounds used in this lesson: short A/E and hard C/G.
-const models:Record<VideoLetter,{sound:string; first:string; second:string; secondBank?:string}> = {
- A:{sound:'æ',first:'ant',second:'apple'},
+const models:Record<VideoLetter,{sound:string; first:string; second:string; soundBank?:string; secondBank?:string}> = {
+ A:{sound:'æ',first:'ant',second:'apple',soundBank:'aep-vowels'},
  B:{sound:'b',first:'bat',second:'bag'},
  C:{sound:'k',first:'cat',second:'cap',secondBank:'chapter-1'},
  D:{sound:'d',first:'dog',second:'duck'},
- E:{sound:'ɛ',first:'egg',second:'egg'},
+ E:{sound:'ɛ',first:'egg',second:'egg',soundBank:'aep-vowels'},
  F:{sound:'f',first:'fish',second:'fish'},
  G:{sound:'ɡ',first:'gap',second:'goat'},
+ H:{sound:'h',first:'hat',second:'hen'},
+ I:{sound:'ɪ',first:'in',second:'insect',soundBank:'aep-focus'},
+ J:{sound:'dʒ',first:'jam',second:'jet'},
+ K:{sound:'k',first:'kid',second:'kite'},
+ L:{sound:'l',first:'leg',second:'lip',soundBank:'aep-focus'},
+ M:{sound:'m',first:'map',second:'moon',soundBank:'aep-focus'},
 };
 
 const wordPronunciations:Record<VideoLetter,{word:string;choices:readonly [string,string,string]}> = {
@@ -57,11 +73,18 @@ const wordPronunciations:Record<VideoLetter,{word:string;choices:readonly [strin
  E:{word:'egg',choices:['edge','leg','egg']},
  F:{word:'fox',choices:['fox','box','fix']},
  G:{word:'gap',choices:['map','gap','cap']},
+ H:{word:'hat',choices:['hot','hat','cat']},
+ I:{word:'in',choices:['pin','tin','in']},
+ J:{word:'jam',choices:['jam','jet','gem']},
+ K:{word:'kid',choices:['kit','kid','kite']},
+ L:{word:'leg',choices:['egg','lip','leg']},
+ M:{word:'map',choices:['cap','map','tap']},
 };
 
 const wordClipBanks:Record<string,string> = {
  at:'video-quiz-words', end:'video-quiz-words', big:'video-quiz-words',
  dock:'video-quiz-words', edge:'video-quiz-words', fix:'video-quiz-words', cap:'chapter-1',
+ hot:'chapter-4',pin:'chapter-4',tin:'chapter-2',gem:'chapter-7',kit:'chapter-6',tap:'chapter-1',
 };
 
 export function lessonLetters(value:unknown){
@@ -73,12 +96,13 @@ export function videoQuestions(letters:string):GradedQuestion[]{
  const selected=videoLetters.filter(letter=>letters.includes(letter));
  const sounds=soundSteps.flatMap((step,difficulty)=>selected.map(letter=>{
   const index=videoLetters.indexOf(letter);
-  const candidates=[...videoLetters.slice(index+1),...videoLetters.slice(0,index)];
-  const others=[...candidates.filter(option=>selected.includes(option)),...candidates.filter(option=>!selected.includes(option))].slice(0,2);
+  const model=models[letter];
+  const group=videoLessonPresets.find(preset=>preset.letters.includes(letter))!;
+  const candidates=[...videoLetters.slice(index+1),...videoLetters.slice(0,index)].filter(option=>models[option].sound!==model.sound);
+  const others=[...candidates.filter(option=>selected.includes(option)),...candidates.filter(option=>!selected.includes(option)&&group.letters.includes(option))].slice(0,2);
   const answer=(index+difficulty)%3;
   const choices=[...others.slice(0,answer),letter,...others.slice(answer)] as VideoLetter[];
-  const model=models[letter];
-  const soundClip:Clip={bank:letter==='A'||letter==='E'?'aep-vowels':'aep-consonants',key:`sound-${letter.toLowerCase()}`};
+  const soundClip:Clip={bank:model.soundBank??'aep-consonants',key:`sound-${letter.toLowerCase()}`};
   const prompt=step==='sound'?'استمع للصوت واختر حرفه.':step==='word'?'استمع للكلمة واختر حرفها الأول.':'اختر الكلمة التي تبدأ بصوت الحرف.';
   return {
    id:`${step}-${letter}`,prompt,answer,sound:model.sound,example:step==='choose'?model.second:model.first,

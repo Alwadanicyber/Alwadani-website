@@ -1,7 +1,7 @@
 import {initiativeBody} from '@/lib/initiatives-core';
 import {teacherAccess} from '@/lib/teacher';
 import {lessonLetters,videoChunkSize,videoDurationLimit,videoFileLimit,videoFileSignature,videoLargeFileLimit,videoSoundQuestionsPerLetter,videoTypes,type TeacherVideoLesson} from '@/lib/reading-video';
-import {readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
+import {finishReadingVideo,nextReadingVideoNumber,readingVideoDb,toVideoLesson,toWatchProgress,videoId,videoText,type LessonRow,type ViewerRow} from '@/lib/reading-video-store';
 
 import {
  appendReadingMultipart,beginReadingMultipart,cancelReadingMultipart,finishReadingMultipart,
@@ -27,14 +27,18 @@ export async function GET(request:Request){
   const db=await readingVideoDb();
   const id=new URL(request.url).searchParams.get('id');
   if(!id){
-   const [list,trash]=await db.batch<LessonRow>([
-    db.prepare(`SELECT * FROM reading_video_lessons WHERE ready=1 AND ${activeLesson} ORDER BY created_at DESC LIMIT 100`),
-    db.prepare(`SELECT l.* FROM reading_video_trash t JOIN reading_video_lessons l ON l.id=t.lesson_id
-     ORDER BY t.deleted_at DESC LIMIT 100`),
-   ]);
    const large=Boolean(readingVideoBucket());
-   return reply({lessons:list.results.map(toTeacherLesson),trash:trash.results.map(toTeacherLesson),fileLimit:large?videoLargeFileLimit:videoFileLimit,
-    drafts:large?await listReadingVideoDrafts(db):[]});
+   const [[list,trash],nextNumber,drafts]=await Promise.all([
+    db.batch<LessonRow>([
+     db.prepare(`SELECT * FROM reading_video_lessons WHERE ready=1 AND ${activeLesson} ORDER BY lesson_number NULLS LAST,created_at,id LIMIT 100`),
+     db.prepare(`SELECT l.* FROM reading_video_trash t JOIN reading_video_lessons l ON l.id=t.lesson_id
+      ORDER BY t.deleted_at DESC LIMIT 100`),
+    ]),
+    db.prepare(`SELECT ${nextReadingVideoNumber} AS number`).first<number>('number'),
+    large?listReadingVideoDrafts(db):[],
+   ]);
+   return reply({lessons:list.results.map(toTeacherLesson),trash:trash.results.map(toTeacherLesson),nextNumber,
+    fileLimit:large?videoLargeFileLimit:videoFileLimit,drafts});
   }
   if(!videoId(id)) return error('الدرس غير موجود.',404);
   const item=await db.prepare(`SELECT * FROM reading_video_lessons WHERE id=? AND ${activeLesson}`).bind(id).first<LessonRow>();
@@ -71,7 +75,8 @@ export async function POST(request:Request){
    if(body.action==='link'){
     const url=directVideo(body.url);
     if(!url) return error('أدخل رابط HTTPS مباشرًا لملف MP4 أو WebM.');
-    await db.prepare('INSERT INTO reading_video_lessons(id,title,letters,duration_ms,source_url,ready,published,created_at) VALUES(?,?,?,?,?,1,1,?)').bind(id,title,letters,duration,url,now).run();
+    await db.prepare(`INSERT INTO reading_video_lessons(id,title,letters,duration_ms,source_url,ready,published,created_at,lesson_number)
+     VALUES(?,?,?,?,?,1,1,?,${nextReadingVideoNumber})`).bind(id,title,letters,duration,url,now).run();
     return reply({id},201);
    }
    const size=Number(body.size),mime=body.mime;
@@ -81,7 +86,7 @@ export async function POST(request:Request){
    if(size>videoFileLimit){
     return reply(await beginReadingMultipart(db,{
      id,title,letters,duration_ms:duration,mime:mime as string,file_size:size,created_at:now,
-     source_url:null,received:0,ready:0,published:0,
+     source_url:null,received:0,ready:0,published:0,lesson_number:null,
     },videoText(body.fileName,180),body.fingerprint),201);
    }
    await db.prepare('INSERT INTO reading_video_lessons(id,title,letters,duration_ms,mime,file_size,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,title,letters,duration,mime,size,now).run();
@@ -108,7 +113,7 @@ export async function POST(request:Request){
    }
    const audit=await db.prepare('SELECT COUNT(*) AS parts,SUM(length(bytes)) AS size FROM reading_video_chunks WHERE lesson_id=?').bind(item.id).first<{parts:number;size:number}>();
    if(audit?.size!==item.file_size||audit.parts!==Math.ceil(item.file_size/videoChunkSize)) return error('أجزاء الفيديو غير مكتملة.',409);
-   await db.prepare('UPDATE reading_video_lessons SET ready=1,published=1 WHERE id=? AND received=file_size').bind(item.id).run();
+   await finishReadingVideo(db,item.id);
    return reply({id:item.id});
   }
   if(body.action==='delete'&&item.ready){
@@ -123,7 +128,8 @@ export async function POST(request:Request){
    return reply({ok:true});
   }
   if(body.action==='publish'&&item.ready&&typeof body.published==='boolean'){
-   const result=await db.prepare(`UPDATE reading_video_lessons SET published=? WHERE id=? AND ${activeLesson}`).bind(body.published?1:0,item.id).run();
+   const number=body.published?`,lesson_number=COALESCE(lesson_number,${nextReadingVideoNumber})`:'';
+   const result=await db.prepare(`UPDATE reading_video_lessons SET published=?${number} WHERE id=? AND ${activeLesson}`).bind(body.published?1:0,item.id).run();
    if(!result.meta.changes) return error('استعد الدرس من المحذوفات أولًا.',409);
    return reply({ok:true});
   }

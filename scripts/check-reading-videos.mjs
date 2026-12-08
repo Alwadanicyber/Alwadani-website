@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {canTakeVideoQuiz,coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestions,videoQuestionsPerLetter} from '../lib/reading-video.ts';
+import {canTakeVideoQuiz,coveredTime,isVideoComplete,lessonLetters,mergeWatchRanges,readWatchRanges,videoByteRange,videoFileSignature,videoLargeFileLimit,videoLessonName,videoMultipartChunkSize,videoQuestions,videoQuestionsPerLetter} from '../lib/reading-video.ts';
 
 const banks=new Map();
-const sounds=['æ','b','k','d','ɛ','f','ɡ'];
 function clipBytes(clip){
  if(!banks.has(clip.bank)){
   banks.set(clip.bank,JSON.parse(readFileSync(new URL(`../public/reading/voice-v3/${clip.bank}.json`,import.meta.url),'utf8')));
@@ -15,31 +14,43 @@ function clipBytes(clip){
  return data;
 }
 
-const questions=videoQuestions('ABCDEFG');
-assert.equal(questions.length,28);
 assert.equal(videoQuestionsPerLetter,4);
-assert.equal(new Set(questions.map(q=>q.id)).size,28);
-assert.deepEqual(questions.slice(0,21).map(q=>q.id),['sound','word','choose'].flatMap(step=>videoLetters.map(letter=>`${step}-${letter}`)));
-assert.deepEqual(questions.slice(21).map(q=>q.id),videoLetters.map(letter=>`pronounce-${letter}`));
-assert.deepEqual(questions.slice(21).map(q=>q.word),['Ant','Bag','Cat','Duck','Egg','Fox','Gap']);
-for(const [index,letter] of videoLetters.entries()){
- const [sound,word,choose,pronounce]=questions.filter(q=>q.id.endsWith('-'+letter));
- assert.equal(sound.sound,sounds[index]);
- assert.equal(sound.audio.key,`sound-${letter.toLowerCase()}`);
- clipBytes(sound.audio);
- clipBytes(word.audio);
- assert.equal(sound.options[sound.answer].label,letter);
- assert.equal(word.options[word.answer].label,letter);
- assert.equal(choose.letter,letter);
- assert.equal(choose.options[choose.answer].audio.key,`word-${choose.example}`);
- assert.equal(new Set(choose.options.map(option=>clipBytes(option.audio))).size,3);
- assert.equal(pronounce.options[pronounce.answer].audio.key,`word-${pronounce.word.toLowerCase()}`);
- assert.equal(new Set(pronounce.options.map(option=>clipBytes(option.audio))).size,3);
+for(const [letters,sounds,words] of [
+ ['ABCDEFG',['æ','b','k','d','ɛ','f','ɡ'],['Ant','Bag','Cat','Duck','Egg','Fox','Gap']],
+ ['HIJKLM',['h','ɪ','dʒ','k','l','m'],['Hat','In','Jam','Kid','Leg','Map']],
+]){
+ const questions=videoQuestions(letters),wordRoundStart=letters.length*3;
+ assert.equal(questions.length,letters.length*4);
+ assert.equal(new Set(questions.map(q=>q.id)).size,questions.length);
+ assert.deepEqual(questions.slice(0,wordRoundStart).map(q=>q.id),['sound','word','choose'].flatMap(step=>[...letters].map(letter=>`${step}-${letter}`)));
+ assert.deepEqual(questions.slice(wordRoundStart).map(q=>q.id),[...letters].map(letter=>`pronounce-${letter}`));
+ assert.deepEqual(questions.slice(wordRoundStart).map(q=>q.word),words);
+ for(const [index,letter] of [...letters].entries()){
+  const [sound,word,choose,pronounce]=questions.filter(q=>q.id.endsWith('-'+letter));
+  assert.equal(sound.sound,sounds[index]);
+  assert.equal(sound.audio.key,`sound-${letter.toLowerCase()}`);
+  clipBytes(sound.audio);
+  clipBytes(word.audio);
+  assert.equal(sound.options[sound.answer].label,letter);
+  assert.equal(word.options[word.answer].label,letter);
+  assert.equal(choose.letter,letter);
+  assert.equal(choose.options[choose.answer].audio.key,`word-${choose.example}`);
+  assert.equal(new Set(choose.options.map(option=>clipBytes(option.audio))).size,3);
+  assert.equal(pronounce.options[pronounce.answer].audio.key,`word-${pronounce.word.toLowerCase()}`);
+  assert.equal(new Set(pronounce.options.map(option=>clipBytes(option.audio))).size,3);
+ }
 }
-assert.deepEqual(questions.find(q=>q.id==='pronounce-B').options.map(option=>option.audio.key),['word-pig','word-big','word-bag']);
+assert.equal(videoLessonName(1),'الدرس الأول من دورة القراءة');
+assert.equal(videoLessonName(2),'الدرس الثاني من دورة القراءة');
+assert.deepEqual(videoQuestions('ABCDEFG').find(q=>q.id==='pronounce-B').options.map(option=>option.audio.key),['word-pig','word-big','word-bag']);
 assert.deepEqual(videoQuestions('BE').slice(6).map(q=>q.id),['pronounce-B','pronounce-E']);
 assert.equal(videoQuestions('C').length,4);
+for(const question of videoQuestions('CK').filter(q=>q.id.startsWith('sound-'))){
+ assert.equal(question.options.filter(option=>option.label==='C'||option.label==='K').length,1);
+}
+assert.notEqual(clipBytes({bank:'aep-focus',key:'sound-m'}),clipBytes({bank:'aep-focus',key:'sound-n'}));
 assert.equal(lessonLetters('GBB'),'BG');
+assert.equal(lessonLetters('MLKJIIH'),'HIJKLM');
 assert.equal(lessonLetters('GX'),null);
 assert.equal(lessonLetters('A<img'),null);
 

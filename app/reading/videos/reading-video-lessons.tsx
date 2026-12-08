@@ -2,7 +2,7 @@
 
 import {useEffect,useState,type Dispatch,type FormEvent,type SetStateAction} from 'react';
 import {ArrowLeft,Film,Headphones,Trophy} from 'lucide-react';
-import {canTakeVideoQuiz,displayWatchTime,videoQuestionsPerLetter,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
+import {canTakeVideoQuiz,displayWatchTime,videoLessonName,videoQuestionsPerLetter,type VideoLesson,type VideoQuestion,type WatchProgress} from '@/lib/reading-video';
 import {useReadingAudio} from '../use-reading-audio';
 import {videoPost,videoRequest} from './video-api';
 import {useVideoWatch} from './use-video-watch';
@@ -44,8 +44,8 @@ export default function ReadingVideoLessons({id}:{id?:string}){
    {!loading&&!notice&&lessons.length===0&&<p>ستظهر الدروس هنا عند نشرها.</p>}
    <div className="reading-video-cards">
     {lessons.map(item=><a key={item.id} href={`/reading/videos?id=${item.id}`} className="reading-video-card">
-     <strong>{item.title}</strong>
-     <bdi lang="en">{[...item.letters].join(' · ')}</bdi>
+     <strong>{item.number?videoLessonName(item.number):item.title}</strong>
+     {item.number?<span>{item.title}</span>:<bdi lang="en">{[...item.letters].join(' · ')}</bdi>}
      <span><bdi>{displayWatchTime(item.durationMs)}</bdi> · {item.letters.length*videoQuestionsPerLetter} سؤالًا</span>
      <span>ابدأ الدرس <ArrowLeft size={15} aria-hidden="true"/></span>
     </a>)}
@@ -82,7 +82,10 @@ function VideoLessonPlayer({data}:{data:LessonData}){
   <a className="reading-back" href="/reading/videos">← جميع دروس الفيديو</a>
   <header className="reading-video-heading">
    <Film size={27} aria-hidden="true"/>
-   <div><h1>{lesson.title}</h1><p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*videoQuestionsPerLetter} سؤالًا</p></div>
+   <div><h1>{lesson.number?videoLessonName(lesson.number):lesson.title}</h1>
+    {lesson.number&&<p>{lesson.title}</p>}
+    <p><bdi lang="en">{[...lesson.letters].join(' · ')}</bdi> · {lesson.letters.length*videoQuestionsPerLetter} سؤالًا</p>
+   </div>
   </header>
   <div className="reading-video-layout">
    <section className="reading-video-card reading-video-main" aria-label="الفيديو والاختبار">

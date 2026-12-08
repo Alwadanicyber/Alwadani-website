@@ -31,7 +31,7 @@ export async function GET(request:Request){
   const db=await readingVideoDb();
   const id=new URL(request.url).searchParams.get('id');
   if(!id){
-   const rows=await db.prepare('SELECT * FROM reading_video_lessons WHERE ready=1 AND published=1 ORDER BY created_at DESC LIMIT 100').all<LessonRow>();
+   const rows=await db.prepare('SELECT * FROM reading_video_lessons WHERE ready=1 AND published=1 ORDER BY lesson_number,created_at,id LIMIT 100').all<LessonRow>();
    return reply({lessons:rows.results.map(toVideoLesson)});
   }
   if(!videoId(id)) return error('الدرس غير موجود.',404);

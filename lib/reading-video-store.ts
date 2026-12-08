@@ -5,7 +5,8 @@ const schema=[
  `CREATE TABLE IF NOT EXISTS reading_video_lessons(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, letters TEXT NOT NULL, duration_ms INTEGER NOT NULL,
   source_url TEXT, mime TEXT, file_size INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0,
-  ready INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`,
+  ready INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+  lesson_number INTEGER)`,
  `CREATE TABLE IF NOT EXISTS reading_video_chunks(
   lesson_id TEXT NOT NULL REFERENCES reading_video_lessons(id) ON DELETE CASCADE,
   part INTEGER NOT NULL, bytes BLOB NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(lesson_id,part))`,
@@ -26,17 +27,26 @@ const schema=[
  'CREATE INDEX IF NOT EXISTS reading_video_rank ON reading_video_viewers(lesson_id,score DESC,scored_at)',
 ];
 const setup=new WeakMap<object,Promise<unknown>>();
+export const nextReadingVideoNumber='(SELECT COALESCE(MAX(lesson_number),0)+1 FROM reading_video_lessons)';
 
 async function initializeReadingVideoDb(db:ReturnType<typeof database>){
  await db.batch(schema.map(sql=>db.prepare(sql)));
- const hasScoreTotal=async()=>{
-  const {results}=await db.prepare('PRAGMA table_info(reading_video_viewers)').all<{name:string}>();
-  return results.some(column=>column.name==='score_total');
- };
- // Existing databases retain their scores. Another Worker can add the column concurrently.
- if(await hasScoreTotal()) return;
- try {await db.prepare('ALTER TABLE reading_video_viewers ADD COLUMN score_total INTEGER').run();}
- catch(error){if(!await hasScoreTotal()) throw error;}
+ for(const [table,column] of [['reading_video_viewers','score_total'],['reading_video_lessons','lesson_number']]){
+  const hasColumn=async()=>{
+   const {results}=await db.prepare(`PRAGMA table_info(${table})`).all<{name:string}>();
+   return results.some(field=>field.name===column);
+  };
+  if(await hasColumn()) continue;
+  try {await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER`).run();}
+  catch(error){if(!await hasColumn()) throw error;}
+ }
+ await db.batch([
+  db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS reading_video_lesson_number ON reading_video_lessons(lesson_number)'),
+  db.prepare(`UPDATE reading_video_lessons AS lesson SET lesson_number=legacy.number
+   FROM (SELECT id,${nextReadingVideoNumber}-1+ROW_NUMBER() OVER (ORDER BY created_at,id) AS number
+    FROM reading_video_lessons WHERE ready=1 AND published=1 AND lesson_number IS NULL) AS legacy
+   WHERE lesson.id=legacy.id AND lesson.lesson_number IS NULL`),
+ ]);
 }
 
 export async function readingVideoDb(){
@@ -51,9 +61,14 @@ export async function readingVideoDb(){
 }
 
 export type LessonRow = {
- id:string; title:string; letters:string; duration_ms:number; source_url:string|null; mime:string|null;
+ id:string; lesson_number:number|null; title:string; letters:string; duration_ms:number; source_url:string|null; mime:string|null;
  file_size:number; received:number; ready:number; published:number; created_at:number;
 };
+
+export function finishReadingVideo(db:ReturnType<typeof database>,id:string){
+ return db.prepare(`UPDATE reading_video_lessons SET ready=1,published=1,
+  lesson_number=COALESCE(lesson_number,${nextReadingVideoNumber}) WHERE id=? AND received=file_size`).bind(id).run();
+}
 export type ViewerRow = {
  name:string; alias:string|null; ranges:string; watched_ms:number; skips:number; completed:number;
  score:number|null; score_total:number|null; version:number; reports:string; joined_at:number; updated_at:number;
@@ -70,7 +85,7 @@ export function readingVideoRelease(sourceUrl:string|null){
 
 export function toVideoLesson(row:LessonRow):VideoLesson{
  return {
-  id:row.id,title:row.title,letters:row.letters,durationMs:row.duration_ms,published:row.published===1,
+  id:row.id,number:row.lesson_number,title:row.title,letters:row.letters,durationMs:row.duration_ms,published:row.published===1,
   videoUrl:row.source_url&&!readingVideoRelease(row.source_url)?row.source_url:`/api/reading-videos/media?id=${row.id}`,
  };
 }

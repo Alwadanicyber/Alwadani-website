@@ -3,12 +3,16 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {Copy,Film,RefreshCw,Trash2} from 'lucide-react';
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle,AlertDialogTrigger} from '@/components/ui/alert-dialog';
-import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLetters,videoMultipartChunkSize,videoQuestionsPerLetter,videoTypes,type TeacherVideoLesson,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
+import {displayWatchTime,videoChunkSize,videoDurationLimit,videoFileLimit,videoLargeFileLimit,videoLessonName,videoLessonPresets,videoLetters,videoMultipartChunkSize,videoQuestionsPerLetter,videoTypes,type TeacherVideoLesson,type VideoLesson,type VideoUploadDraft,type WatchProgress} from '@/lib/reading-video';
 import {videoPost,videoRequest} from '@/app/reading/videos/video-api';
 
 const api='/api/teacher/reading-videos';
 type StudentRow=WatchProgress&{name:string;alias:string|null};
 const addedAt=new Intl.DateTimeFormat('ar-SA',{calendar:'gregory',dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Riyadh'});
+
+function lessonLabel(item:TeacherVideoLesson){
+ return item.number?`${videoLessonName(item.number)} · ${item.title}`:item.title;
+}
 
 function lessonReference(item:TeacherVideoLesson,items:TeacherVideoLesson[]){
  const time=addedAt.format(item.createdAt);
@@ -101,8 +105,9 @@ export default function TeacherVideoLessons(){
  const [resumeFile,setResumeFile]=useState<File|null>(null);
  const [selected,setSelected]=useState('');
  const [rows,setRows]=useState<StudentRow[]>([]);
- const [title,setTitle]=useState('أصوات الحروف A–G');
- const [letters,setLetters]=useState<string[]>([...videoLetters]);
+ const [nextNumber,setNextNumber]=useState<number|null>(null);
+ const [customTitle,setTitle]=useState<string|null>(null);
+ const [customLetters,setLetters]=useState<string[]|null>(null);
  const [mode,setMode]=useState<'file'|'link'>('file');
  const [file,setFile]=useState<File|null>(null);
  const [url,setUrl]=useState('');
@@ -113,11 +118,15 @@ export default function TeacherVideoLessons(){
  const [refresh,setRefresh]=useState(0);
  const lesson=lessons.find(item=>item.id===selected);
  const draft=drafts.find(item=>item.id===resumeId);
+ const preset=nextNumber?videoLessonPresets[nextNumber-1]:undefined;
+ const title=customTitle??preset?.title??'';
+ const letters=customLetters??videoLetters.filter(letter=>preset?.letters.includes(letter));
 
  useEffect(()=>{
   const controller=new AbortController();
-  videoRequest<{lessons:TeacherVideoLesson[];trash:TeacherVideoLesson[];fileLimit:number;drafts:VideoUploadDraft[]}>(api,{signal:controller.signal}).then(data=>{
+  videoRequest<{lessons:TeacherVideoLesson[];trash:TeacherVideoLesson[];nextNumber:number;fileLimit:number;drafts:VideoUploadDraft[]}>(api,{signal:controller.signal}).then(data=>{
    setLessons(data.lessons);setTrash(data.trash);setFileLimit(data.fileLimit??videoFileLimit);setDrafts(data.drafts??[]);
+   setNextNumber(data.nextNumber);
   })
    .catch(reason=>{if(!controller.signal.aborted)setError(reason.message);});
   return ()=>controller.abort();
@@ -136,6 +145,8 @@ export default function TeacherVideoLessons(){
  },[selected,refresh]);
 
  function published(id:string){
+  setNextNumber(null);
+  setFile(null);
   setRows([]);
   setSelected(id);
   setResumeId('');
@@ -165,6 +176,7 @@ export default function TeacherVideoLessons(){
    const id=mode==='link'
     ? (await videoPost<{id:string}>(api,{...details,action:'link',url:url.trim()})).id
     : await uploadVideo(file!,details,setPercent);
+   setTitle(null);setLetters(null);setUrl('');
    published(id);
   } catch(reason){
    setError((reason as Error).message);
@@ -226,26 +238,30 @@ export default function TeacherVideoLessons(){
  return <AlertDialog open={deleteTarget!==null} onOpenChange={open=>{if(!open&&!busy)setDeleteTarget(null);}}>
  <main className="reading-video-teacher">
   <div className="page-heading"><div><h1>دروس الفيديو واختبارات الأصوات</h1><p>انشر فيديو، وحدد الحروف التي شرحتها، وتابع المشاهدة والنتائج لكل درس.</p></div><Film size={40} aria-hidden="true"/></div>
+  <div className="course-card-actions">
+   <a className="secondary" href="/teacher/reading/course">افتح دورة القراءة الكاملة للشرح</a>
+  </div>
   {error&&<p role="alert" className="teacher-notice">{error}</p>}
   {notice&&<p role="status" className="teacher-notice">{notice}</p>}
   <section className="reading-video-admin-card" aria-labelledby="new-video-title">
-   <h2 id="new-video-title">نشر درس فيديو</h2>
+   <h2 id="new-video-title">{nextNumber?videoLessonName(nextNumber):'نشر درس فيديو'}</h2>
+   {nextNumber===2&&<div><a className="secondary compact" href="/teacher/reading/course#letters-h-m">افتح شرح الحروف <bdi lang="en">H–M</bdi></a></div>}
    <form className="reading-video-form" onSubmit={save}>
     <label>عنوان الدرس <input required maxLength={100} value={title} onChange={e=>setTitle(e.target.value)}/></label>
     <fieldset>
      <legend>الحروف التي شرحتها</legend>
      <div className="reading-video-letter-options" dir="ltr">{videoLetters.map(letter=><label key={letter}>
-      <input type="checkbox" checked={letters.includes(letter)} onChange={e=>setLetters(previous=>e.target.checked?[...previous,letter]:previous.filter(value=>value!==letter))}/>
+      <input type="checkbox" checked={letters.includes(letter)} onChange={e=>setLetters(e.target.checked?[...letters,letter]:letters.filter(value=>value!==letter))}/>
       <span lang="en">{letter}</span>
      </label>)}</div>
     </fieldset>
     <p>٤ أسئلة لكل حرف · المجموع {letters.length*videoQuestionsPerLetter} سؤالًا</p>
-    <label>مصدر الفيديو <select value={mode} onChange={e=>setMode(e.target.value as typeof mode)}>
+    <label>مصدر الفيديو <select value={mode} onChange={e=>{setMode(e.target.value as typeof mode);setFile(null);}}>
      <option value="file">رفع ملف فيديو</option><option value="link">رابط مباشر إلى ملف فيديو</option>
     </select></label>
-    {mode==='file'?<label>ملف MP4 أو WebM حتى {fileLimitLabel(fileLimit)} <input type="file" accept=".mp4,.webm,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>:
+    {mode==='file'?<label>ملف MP4 أو WebM حتى {fileLimitLabel(fileLimit)} <input key={nextNumber} type="file" accept=".mp4,.webm,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]??null)}/></label>:
      <label>الرابط المباشر <input required type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…/lesson.mp4" dir="ltr"/></label>}
-    <button className="primary" disabled={busy||!letters.length}>{busy?'جارٍ نشر الدرس…':'انشر الدرس'}</button>
+    <button className="primary" disabled={busy||!nextNumber||!letters.length}>{busy?'جارٍ نشر الدرس…':'انشر الدرس'}</button>
     {busy&&percent>0&&<progress value={percent} max={100} aria-label="تقدم رفع الفيديو"/>}
    </form>
   </section>
@@ -268,7 +284,7 @@ export default function TeacherVideoLessons(){
    {lessons.length?<div className="reading-video-actions">
     <label>اختر درسًا <select value={selected} disabled={busy} onChange={e=>{setRows([]);setSelected(e.target.value);}}>
      <option value="">اختر درسًا</option>
-     {lessons.map(item=><option key={item.id} value={item.id}>{item.title} · {lessonReference(item,lessons)}{item.published?'':' · مخفي'}</option>)}
+     {lessons.map(item=><option key={item.id} value={item.id}>{lessonLabel(item)} · {lessonReference(item,lessons)}{item.published?'':' · مخفي'}</option>)}
     </select></label>
     {lesson&&<>
      <button className="secondary compact" type="button" onClick={()=>setRefresh(value=>value+1)}><RefreshCw size={16}/> حدّث النتائج</button>
@@ -296,7 +312,7 @@ export default function TeacherVideoLessons(){
    {trash.length>0&&<details className="reading-video-trash">
     <summary>الدروس المحذوفة</summary>
     <ul>{trash.map(item=><li key={item.id}>
-     <div><strong>{item.title}</strong><small>أُضيف في {lessonReference(item,trash)}</small></div>
+     <div><strong>{lessonLabel(item)}</strong><small>أُضيف في {lessonReference(item,trash)}</small></div>
      <button className="secondary compact" type="button" disabled={busy} onClick={()=>void restoreLesson(item.id)}>استعادة الدرس</button>
     </li>)}</ul>
    </details>}
@@ -304,7 +320,7 @@ export default function TeacherVideoLessons(){
  </main>
  <AlertDialogContent className="delete-course-dialog" dir="rtl">
   <AlertDialogHeader>
-   <AlertDialogTitle>حذف الدرس «{deleteTarget?.title}»؟</AlertDialogTitle>
+   <AlertDialogTitle>حذف «{deleteTarget&&lessonLabel(deleteTarget)}»؟</AlertDialogTitle>
    <AlertDialogDescription>
     {deleteTarget&&<>أُضيف في {lessonReference(deleteTarget,lessons)}. </>}
     سيختفي الدرس عن الطلاب، ويمكنك استعادته من المحذوفات مع سجل المشاهدة والنتائج.
