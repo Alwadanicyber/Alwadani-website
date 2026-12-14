@@ -1,5 +1,5 @@
 import {ADVERBS_LINKS_COURSE_ID,adverbWords,linkerWords} from './adverbs-links-learning';
-import type {Lesson,QuizQuestion,TeacherCourse} from './course-types';
+import type {Definition,Lesson,QuizQuestion,TeacherCourse} from './course-types';
 
 const lessons:Lesson[]=[
  {
@@ -13,17 +13,17 @@ const lessons:Lesson[]=[
  },
  {
   title:'الأحوال',en:'Adverbs',tag:'02',
-  intro:'الصفة تصف شخصًا أو شيئًا. الحال يبيّن غالبًا كيف حدث الفعل. اسأل How? لتجد الحال.',
+  intro:'الصفة تصف شخصًا أو شيئًا. الحال يبيّن غالبًا كيف حدث الفعل. اسأل «كيف؟» لتجد الحال.',
   formula:'adjective + -ly → adverb',
   rules:[
-   ['الصفة والحال','كلمة quick تصف عليًا. كلمة quickly تبيّن كيف يركض.','Ali is quick. / Ali runs quickly.'],
-   ['أضف ‎-ly‎','نضيف ly إلى كثير من الصفات. نكتب carefully بحرفَي l متتاليين لأن careful تنتهي بـ l وly تبدأ بـ l.','slow → slowly · careful → carefully'],
-   ['إذا انتهت الصفة بساكن ثم y','نحوّل y إلى i ثم نضيف ly.','happy → happily · lucky → luckily'],
+   ['الصفة والحال','في الجملة الأولى، الصفة تصف عليًا. في الجملة الثانية، الحال يبيّن كيف يركض.','Ali is quick. / Ali runs quickly.'],
+   ['إضافة اللاحقة -ly','نضيف -ly إلى كثير من الصفات. في المثال الثاني نكتب حرف l مرتين لأن الصفة تنتهي به واللاحقة تبدأ به.','slow + -ly → slowly · careful + -ly → carefully'],
+   ['حرف ساكن ثم y في آخر الصفة','نحوّل حرف y إلى i، ثم نضيف -ly.','happy → happily · lucky → luckily'],
    ['أين نضع الحال؟','يأتي الحال غالبًا بعد الفعل. وإذا ذكرنا ما وقع عليه الفعل أولًا، يأتي الحال بعده.','She walks slowly. / She carries the glass carefully.'],
-   ['ماذا تفعل Luckily؟','تقول إن ما حدث كان محظوظًا. نراها كثيرًا في أول الجملة مع فاصلة.','Luckily, we found the lost bag.'],
+   ['لحسن الحظ','تخبرنا كلمة Luckily أن ما حدث كان موفقًا. تأتي كثيرًا في أول الجملة وتليها فاصلة.','Luckily, we found the lost bag.'],
   ],
-  note:'في She is happy تصف happy شعورها. في She plays happily تخبرنا happily كيف تلعب.',
-  example:'She is a careful painter. She paints carefully.',
+  note:'اسأل «كيف هو؟» إذا كنت تصف الشخص، واسأل «كيف فعل ذلك؟» إذا كنت تصف الفعل.',
+  example:'She is a careful painter. / She paints carefully.',
   translation:'هي رسامة منتبهة. ترسم بعناية.',
  },
  {
@@ -37,7 +37,7 @@ const lessons:Lesson[]=[
  },
  {
   title:'لعبة البالونات',en:'Balloon Game',tag:'04',
-  intro:'اقرأ الجملة أسفل البالونات واضغط الكلمة المناسبة. عندما تصيب، تنفجر البالونة وتسقط الكلمة في الفراغ ثم تظهر الجملة التالية.',
+  intro:'اقرأ الجملة أسفل البالونات الأربع وانقر الكلمة المناسبة. عند الإجابة الصحيحة تسقط الكلمة في الفراغ، ثم تظهر الجملة التالية. اضغط مطولًا واسحب لتحريك البالونة.',
   formula:'Read → Pop → Complete',
   rules:[['عند الخطأ','اقرأ الجملة المصحّحة وسبب الاختيار، ثم اضغط «فهمت، تابع».','']],
   note:'',
@@ -61,7 +61,7 @@ const adverbs:QuestionRow[]=[
 ];
 const linkers:QuestionRow[]=[
  ['I like apples ___ bananas.\nأضف شيئًا آخر تحبه.',['but','because','and'],'and','and تضيف شيئًا إلى آخر. but تقابل بين فكرتين، وbecause تحتاج سببًا يفسّر الفكرة.'],
- ['I can run, ___ I can’t swim.\nاختر رابط المقابلة.',['but','so','when'],'but','but تربط بين ما أستطيع فعله وما لا أستطيع فعله. so تقدّم نتيجة، وwhen تحدّد الوقت.'],
+ ['I can run, ___ I can’t swim.\nاختر رابط المقابلة.',['but','so','when'],'but','نضع but بين الفكرتين المتضادتين في الجملة. الأولى تقول إنني أستطيع الركض، والثانية تقول إنني لا أستطيع السباحة. so للنتيجة، وwhen للوقت.'],
  ['Sara went to the mall ___ she needed a new coat.\nلماذا ذهبت إلى مركز التسوق؟',['when','because','so'],'because','حاجتها إلى معطف هي سبب ذهابها. because تقدّم هذا السبب، وso تقدّم نتيجة بعد السبب، وwhen تُستعمل للوقت.'],
  ['It was late, ___ we went home.\nماذا فعلنا بسبب تأخّر الوقت؟',['because','but','so'],'so','عدنا إلى المنزل نتيجة لتأخّر الوقت. نذكر السبب قبل so والنتيجة بعدها. because تعكس العلاقة هنا، وbut تعرض مقابلة.'],
  ['He got off the bus ___ it stopped.\nحدّد متى نزل.',['when','but','so'],'when','when تُحدّد وقت نزوله، وهو لحظة توقّف الحافلة. but للمقابلة، وso تضع النتيجة بعد السبب.'],
@@ -72,19 +72,19 @@ const linkers:QuestionRow[]=[
  ],'I stayed home because it was raining.','هطول المطر هو السبب، والبقاء في المنزل هو النتيجة. الجملة الثانية تعكس العلاقة. الجملة التي فيها so صحيحة أيضًا، وتضع النتيجة بعد الرابط.'],
 ];
 const balloons:QuestionRow[]=[
- ['Sara is smiling. She is playing ___.\nصفْ لعبها بسعادة.',['badly','happily','quietly'],'happily','ابتسامة سارة تناسب happily التي تعني بسعادة. badly للأداء السيئ، وquietly للصوت الخافت.'],
- ['We missed every note. We played the song ___.\nصفْ أداءنا بطريقة سيئة.',['quickly','happily','badly'],'badly','ذكرنا أننا أخطأنا في كل نغمة، لذلك نحتاج badly لوصف الأداء. quickly للسرعة، وhappily للسعادة.'],
- ['The box is full of eggs. Lift it ___.\nارفعه بحذر حتى لا ينكسر البيض.',['carefully','loudly','badly'],'carefully','carefully تصف رفع الصندوق بحذر. loudly تتعلّق بالصوت، وbadly تعني بطريقة سيئة.'],
- ['The baby is asleep. Please speak ___.\nاختر الحال الذي يناسب صوتًا خافتًا.',['slowly','loudly','quietly'],'quietly','يحتاج الطفل إلى صوت خافت كي لا يستيقظ. quietly تصف انخفاض الصوت. slowly تصف البطء، وloudly تعني العكس.'],
- ['Everyone can hear him. He is singing ___.\nصفْ صوت الغناء المرتفع.',['loudly','quietly','slowly'],'loudly','loudly تعني بصوت مرتفع، لذلك يسمعه الجميع. quietly تصف الصوت الخافت، وslowly تصف السرعة.'],
- ['The turtle moves ___.\nاختر الكلمة التي تصف حركة بطيئة.',['quickly','slowly','loudly'],'slowly','نقول slowly لوصف حركة السلحفاة البطيئة. quickly للحركة السريعة، وloudly للصوت المرتفع.'],
- ['We have one minute. Walk ___!\nتحرّك بسرعة حتى تصل في الوقت.',['quick','slowly','quickly'],'quickly','كيف نمشي؟ بسرعة، أي quickly. كلمة quick صفة، وslowly تعني ببطء.'],
- ['___, I found my lost schoolbag.\nأخبرنا بأن العثور عليها كان لحسن الحظ.',['Luckily','Quietly','Badly'],'Luckily','العثور على الحقيبة حدث موفّق، ولذلك نبدأ بـ Luckily مع فاصلة. Quietly وBadly تصفان طريقة عمل شيء.'],
- ['Mona has a pencil ___ a ruler.\nأضف أداة أخرى معها.',['but','and','when'],'and','نربط أداتين معًا بـ and. but للمقابلة، وwhen تتبعها عبارة تبيّن الوقت.'],
- ['I want to play outside, ___ it is raining.\nقابلْ بين رغبتك والجو.',['so','because','but'],'but','but تبرز المقابلة بين الرغبة في اللعب والمطر. المطر هنا ليس نتيجة للرغبة ولا سببًا لها.'],
- ['I took an umbrella ___ it was raining.\nاذكر سبب أخذ المظلّة.',['because','so','but'],'because','المطر سبب أخذ المظلّة، فنضع because قبل السبب. بعد so نذكر النتيجة، وbut للمقابلة.'],
- ['It was raining, ___ I took an umbrella.\nاذكر ما حدث نتيجة للمطر.',['when','so','because'],'so','أخذ المظلّة نتيجة للمطر. نذكر السبب أولًا ثم so ثم النتيجة. because تجعل أخذ المظلّة سببًا للمطر، وwhen تحدّد الوقت.'],
- ['___ the bell rings, we go to class.\nحدّد متى نذهب إلى الصف.',['So','But','When'],'When','نذهب إلى الصف عند سماع الجرس. When تحدّد الوقت، وSo تُستعمل هنا لتقديم نتيجة بعد سبب، وBut للمقابلة.'],
+ ['Sara is smiling. She is playing ___.\nصفْ لعبها بسعادة.',['badly','happily','quietly','slowly'],'happily','ابتسامة سارة تناسب happily التي تعني بسعادة. badly للأداء السيئ، وquietly للصوت الخافت.'],
+ ['We missed every note. We played the song ___.\nصفْ أداءنا بطريقة سيئة.',['quickly','happily','badly','carefully'],'badly','ذكرنا أننا أخطأنا في كل نغمة، لذلك نحتاج badly لوصف الأداء. quickly للسرعة، وhappily للسعادة.'],
+ ['The box is full of eggs. Lift it ___.\nارفعه بحذر حتى لا ينكسر البيض.',['carefully','loudly','badly','quickly'],'carefully','carefully تصف رفع الصندوق بحذر. loudly تتعلّق بالصوت، وbadly تعني بطريقة سيئة.'],
+ ['The baby is asleep. Please speak ___.\nاختر الحال الذي يناسب صوتًا خافتًا.',['slowly','loudly','quietly','happily'],'quietly','يحتاج الطفل إلى صوت خافت كي لا يستيقظ. quietly تصف انخفاض الصوت. slowly تصف البطء، وloudly تعني العكس.'],
+ ['Everyone can hear him. He is singing ___.\nصفْ صوت الغناء المرتفع.',['loudly','quietly','slowly','carefully'],'loudly','loudly تعني بصوت مرتفع، لذلك يسمعه الجميع. quietly تصف الصوت الخافت، وslowly تصف السرعة.'],
+ ['The turtle moves ___.\nاختر الكلمة التي تصف حركة بطيئة.',['quickly','slowly','loudly','quietly'],'slowly','نقول slowly لوصف حركة السلحفاة البطيئة. quickly للحركة السريعة، وloudly للصوت المرتفع.'],
+ ['We have one minute. Walk ___!\nتحرّك بسرعة حتى تصل في الوقت.',['quick','slowly','quickly','quietly'],'quickly','كيف نمشي؟ بسرعة، أي quickly. كلمة quick صفة، وslowly تعني ببطء.'],
+ ['___, I found my lost schoolbag.\nأخبرنا بأن العثور عليها كان لحسن الحظ.',['Luckily','Quietly','Badly','Slowly'],'Luckily','العثور على الحقيبة حدث موفّق، ولذلك نبدأ بـ Luckily مع فاصلة. Quietly وBadly تصفان طريقة عمل شيء.'],
+ ['Mona has a pencil ___ a ruler.\nأضف أداة أخرى معها.',['but','and','when','because'],'and','نربط أداتين معًا بـ and. but للمقابلة، وwhen تتبعها عبارة تبيّن الوقت.'],
+ ['I want to play outside, ___ it is raining.\nقابلْ بين رغبتك والجو.',['so','because','but','and'],'but','but تأتي بين الرغبة في اللعب في الخارج والمطر الذي يصعّب اللعب. and تضيف فكرة، وbecause تذكر سببًا، وso تذكر نتيجة.'],
+ ['I took an umbrella ___ it was raining.\nاذكر سبب أخذ المظلّة.',['because','so','but','when'],'because','المطر سبب أخذ المظلّة، فنضع because قبل السبب. بعد so نذكر النتيجة، وbut للمقابلة.'],
+ ['It was raining, ___ I took an umbrella.\nاذكر ما حدث نتيجة للمطر.',['when','so','because','but'],'so','أخذ المظلّة نتيجة للمطر. نذكر السبب أولًا ثم so ثم النتيجة. because تجعل أخذ المظلّة سببًا للمطر، وwhen تحدّد الوقت.'],
+ ['___ the bell rings, we go to class.\nحدّد متى نذهب إلى الصف.',['So','But','When','Because'],'When','نذهب إلى الصف عند سماع الجرس. When تحدّد الوقت، وSo تُستعمل هنا لتقديم نتيجة بعد سبب، وBut للمقابلة.'],
 ];
 
 const questions:QuizQuestion[]=[];
@@ -106,3 +106,15 @@ export const adverbsLinksCourse:TeacherCourse={
  definition:{lessons,questions},
  updated:'2026-12-14',
 };
+
+export function addFourthAdverbsBalloon(definition:Definition):Definition{
+ const questions=definition.questions.map(question=>{
+  if(question.kind!=='word-balloon'||question.options.length!==3)return question;
+  const expanded=adverbsLinksCourse.definition.questions.find(item=>item.id===question.id);
+  if(expanded?.kind!=='word-balloon'||expanded.prompt!==question.prompt||expanded.answer!==question.answer||
+     !question.options.every((option,index)=>option===expanded.options[index]))return question;
+  // Append only, so previously recorded option indices still refer to the same words.
+  return {...question,options:expanded.options};
+ });
+ return {...definition,questions};
+}

@@ -1,4 +1,5 @@
 import {ADVERBS_LINKS_COURSE_ID} from '@/lib/adverbs-links-learning';
+import {addFourthAdverbsBalloon} from '@/lib/adverbs-links-course';
 import {PAST_SIMPLE_COURSE_ID} from '@/lib/past-simple-learning';
 import {QUANTITY_COURSE_ID} from '@/lib/quantity-learning';
 import {updateStudentHomeDictation} from '@/lib/home-can-dictation-update';
@@ -46,6 +47,7 @@ async function context(req:Request,courseId:string){
   if(updated)migrated=sequence?'تحدّث ترتيب الشرح: البسيط، ثم المستمر، ثم المقارنة. إجاباتك ونتائجك السابقة محفوظة؛ تابع من أول سؤال لم تجب عنه.':'تحدّثت لعبة محقق الزمن: جمل إنجليزية مع دلائل. إجابات التدريب ونتيجتك السابقة محفوظة؛ تابع اللعبة الجديدة.';
  }
  if(student&&courseId===HOME_CAN_COURSE_ID&&hasLegacyHomeCanDefinition(course.definition)){const changed=await updateStudentHomeDictation(student,stableCourse(course));student=await readStudent();course=JSON.parse(student.snapshot);if(changed)migrated='أضفنا محطة إملاء صوتي قبل البالونات. إجابات تدريباتك السابقة محفوظة، وكذلك نتيجتك السابقة؛ تابع من محطتك الحالية، ثم أكمل الإملاء واللعبة المحدثة.';}
+ if(courseId===ADVERBS_LINKS_COURSE_ID)course={...course,definition:addFourthAdverbsBalloon(course.definition)};
  // Wording follows the teacher's latest setting; saved questions and grades stay intact.
  const rankingMode=await getRankingMode(courseId),presentation:TeacherCourse={...stableCourse(course),studentGender:publicCourse(latest).studentGender,studentAccess:courseStudentAccess(latest),rankingMode};
  return {id,student,course:presentation,latest:{...stableCourse(latest),rankingMode},grade:latest.grade||'general',migrated};
@@ -62,7 +64,7 @@ async function snapshot(student:any,course:TeacherCourse,grade='general',migrate
 export async function GET(req:Request){try{const {student,course,grade,migrated}=await context(req,new URL(req.url).searchParams.get('course')||'life-stories');return reply(await snapshot(student,course,grade,migrated));}catch(e){console.error(e);return reply({error:'تعذّر تحميل الدرس والنتائج. حاول مجددًا.'},503);}}
 export async function POST(req:Request){const receivedAt=Date.now();try{
  if(req.headers.get('origin')&&new URL(req.headers.get('origin')!).origin!==new URL(req.url).origin)return reply({error:'طلب غير صالح.'},403);
- const body=await req.json() as {course?:string;action?:string;name?:string;lesson:number;question:number;choice:number;attempt?:number;difficulty?:string;restart?:boolean;run?:string;revision?:number;selection?:string;text?:string;advance?:boolean;gameUpdate?:boolean;elapsedMs?:unknown;view?:unknown};
+ const body=await req.json() as {course?:string;action?:string;name?:string;lesson:number;question:number;choice:number;optionCount?:number;attempt?:number;difficulty?:string;restart?:boolean;run?:string;revision?:number;selection?:string;text?:string;advance?:boolean;gameUpdate?:boolean;elapsedMs?:unknown;view?:unknown};
  const courseId=body.course||'life-stories',db=database();let {id,student,course,latest,grade,migrated}=await context(req,courseId);
  if(body.action==='start'){
   const name=typeof body.name==='string'?body.name.trim():'';if(name.length<2||name.length>60||/[<>\x00-\x1f]/.test(name))return reply({error:'أدخل اسمًا من حرفين إلى ٦٠ حرفًا.'},400);
@@ -119,6 +121,9 @@ export async function POST(req:Request){const receivedAt=Date.now();try{
   await db.prepare('INSERT OR IGNORE INTO reads(student,lesson) SELECT ?,? WHERE EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?)').bind(id,body.lesson,id,attempt).run();
  }else if(body.action==='answer'){
   const q=questions.find(q=>q.id===body.question);if(!q||!['sentence-build','audio-write'].includes(q.kind||'')&&(!Number.isInteger(body.choice)||!q.options[body.choice]))return reply({error:'إجابة غير صالحة.'},400);
+  if(courseId===ADVERBS_LINKS_COURSE_ID&&q.kind==='word-balloon'&&q.options.length===4&&body.optionCount!==q.options.length){
+   return reply({error:'تحدّثت خيارات اللعبة. أعِد تحميل الدرس ثم تابع تقدمك.'},409);
+  }
   if(!await db.prepare('SELECT lesson FROM reads WHERE student=? AND lesson=?').bind(id,q.lesson).first())return reply({error:'أكمل مشاهدة شرح الدرس أولًا.'},400);
   const count=await db.prepare('SELECT COUNT(*) AS n FROM answers WHERE student=? AND question<?').bind(id,q.id).first<{n:number}>();if(count?.n!==questions.filter(x=>x.id<q.id).length)return reply({error:'أكمل الأسئلة بالترتيب.'},400);
   const order=await answerOrder(student.attempt>1?id+':attempt:'+student.attempt:id,course.id,q.id,q.options.length);

@@ -1,6 +1,6 @@
-// Isolate English phrases without joining separate sentences such as "on. in".
+// Keep English affixes and question marks in their left-to-right phrases.
 export function learningTextParts(text:string){
- const pattern=/[A-Za-z0-9]+(?:[’'.,:/–-][A-Za-z0-9]+)*(?:(?:[ \t]+|,[ \t]+)[A-Za-z0-9]+(?:[’'.,:/–-][A-Za-z0-9]+)*)*/g;
+ const pattern=/-?[A-Za-z0-9]+(?:[’'.,:/–-][A-Za-z0-9]+)*(?:(?:[ \t]+|,[ \t]+)-?[A-Za-z0-9]+(?:[’'.,:/–-][A-Za-z0-9]+)*)*[?!]?/g;
  const parts:{text:string;english:boolean}[]=[];let start=0;
  for(const match of text.matchAll(pattern)){
   if(match.index!>start)parts.push({text:text.slice(start,match.index),english:false});

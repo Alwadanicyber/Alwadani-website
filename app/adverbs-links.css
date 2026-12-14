@@ -23,6 +23,7 @@
  gap:1rem;
 }
 .al-study :is(p,h3) {margin:0}
+.al-study bdi[lang=en] {color:var(--al-accent);font-weight:700}
 .al-intro {font-size:1.06rem;line-height:1.85}
 .al-opening {
  display:grid;
@@ -71,6 +72,7 @@
  border-radius:.6rem;
  background:var(--al-soft);
 }
+.al-example-lines {display:grid;gap:.35rem}
 .al-example {
  overflow-wrap:anywhere;
  text-align:left;
@@ -121,14 +123,56 @@
 .al-context-example .al-example,.al-game-preview .al-example {font-weight:650}
 .adverbs-links-classroom .correct-sentence .learning-prompt-english {display:block}
 
-.al-balloon-game {display:grid;gap:.85rem}
+.al-contrast {
+ display:grid;
+ gap:.45rem;
+ padding:clamp(.85rem,2vw,1.15rem);
+ border:1px solid var(--border);
+ border-radius:1rem;
+ background:var(--al-soft);
+}
+.al-contrast .al-example {
+ padding:.55rem .7rem;
+ border-radius:.6rem;
+ background:var(--card);
+}
+.al-question-prompt {display:grid;gap:.5rem;min-width:0}
+.al-question-clue {
+ display:block;
+ margin:.5rem 0 0;
+ padding-block-start:.6rem;
+ border-block-start:1px solid var(--border);
+ text-align:center;
+ color:var(--muted-foreground);
+ font-size:.96rem;
+ font-weight:500;
+ line-height:1.65;
+}
+
+.adverbs-links-classroom .al-game-layout {
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+}
+.al-game-layout .lesson-panel {grid-row:1;min-width:0}
+.al-game-layout .lesson-rail {grid-row:2}
+.adverbs-links-classroom .al-game-layout .lesson-rail ol {
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ overflow:visible;
+}
+.al-balloon-game {display:grid;gap:.85rem;min-width:0}
 .al-balloon-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}
-.al-balloon-heading p {margin:0}
+.al-balloon-heading p {margin:0;scroll-margin-block-start:1rem}
 .al-balloon-heading .secondary {min-height:44px}
 .al-balloon-arena {position:relative;isolation:isolate}
 .al-balloon-sky {
+ --al-sky-height:clamp(17rem,43vh,29rem);
+ --al-balloon-size:clamp(5rem,14vw,8.6rem);
+ --al-rise-distance:calc(var(--al-sky-height) - var(--al-balloon-size) - 4rem);
+ position:relative;
+ height:var(--al-sky-height);
  overflow:hidden;
- padding:clamp(1.05rem, 3vw, 1.75rem) .65rem 1.32rem;
+ padding:2rem clamp(.65rem,3vw,2.4rem) 1.35rem;
  border:1px solid var(--border);
  border-radius:1.2rem 1.2rem 0 0;
  background:
@@ -136,21 +180,50 @@
   linear-gradient(160deg,var(--al-sky),var(--card));
 }
 .al-balloon-options {
- display:flex;
- justify-content:center;
- flex-wrap:wrap;
- gap:.65rem clamp(.65rem, 3vw, 1.55rem);
+ display:grid;
+ grid-auto-flow:column;
+ grid-auto-columns:minmax(0,1fr);
+ justify-items:center;
+ gap:clamp(.45rem,2.4vw,1.35rem);
 }
 .al-balloon-holder {
  --al-balloon-light:#70cebd;
  --al-balloon-main:#2b9b88;
  --al-balloon-shadow:#176658;
+ --al-rise-time:1.55s;
+ --al-rise-delay:0s;
+ --al-drift-time:4.6s;
+ --al-sway:.55rem;
+ --al-base-y:.15rem;
  position:relative;
- display:grid;
- place-items:center;
- width:clamp(5.6rem, 12vw, 8.8rem);
+ width:min(100%,var(--al-balloon-size));
  min-width:0;
- padding-block-end:.8rem;
+ animation:
+  al-rise var(--al-rise-time) cubic-bezier(.16,.72,.33,1) var(--al-rise-delay) both,
+  al-drift var(--al-drift-time) ease-in-out calc(var(--al-rise-time) + var(--al-rise-delay)) infinite;
+}
+.al-balloon-holder:nth-child(2) {--al-rise-time:1.7s;--al-rise-delay:.09s;--al-drift-time:4.8s;--al-sway:-.55rem;--al-base-y:.55rem}
+.al-balloon-holder:nth-child(3) {--al-rise-time:1.47s;--al-rise-delay:.14s;--al-drift-time:4.45s;--al-sway:.65rem;--al-base-y:1rem}
+.al-balloon-holder:nth-child(4) {--al-rise-time:1.64s;--al-rise-delay:.23s;--al-drift-time:5.15s;--al-sway:-.55rem;--al-base-y:.32rem}
+.al-balloon-holder:has(.al-balloon-string {
+ position:absolute;
+ inset-block-start:calc(100% + .43rem);
+ inset-inline-start:calc(50% - .15rem);
+ width:.36rem;
+ height:.95rem;
+ border-inline-start:1px solid var(--al-balloon-shadow);
+ border-bottom:1px solid var(--al-balloon-shadow);
+ border-radius:0 0 0 .5rem;
+ opacity:.75;
+ pointer-events:none;
+}
+.al-balloon-holder[data-held] .al-balloon {cursor:grabbing;filter:brightness(1.08)}
+.al-balloon:focus-visible),
+.al-balloon-arena.is-answered .al-balloon-holder {animation-play-state:paused}
+.al-balloon-holder[data-held] {z-index:2}
+.al-balloon-offset {position:relative;width:100%;transition:transform .62s cubic-bezier(.2,.75,.32,1)}
+@media(hover:hover){
+ .al-balloon-holder:has(.al-balloon:hover) {animation-play-state:paused}
 }
 .al-balloon-color-1,.al-balloon-color-4 {
  --al-balloon-light:#ffb4a5;
@@ -172,7 +245,7 @@
  display:grid;
  place-items:center;
  width:100%;
- min-height:5.8rem;
+ min-height:44px;
  aspect-ratio:1/.98;
  padding:.4rem .2rem .55rem;
  border:1px solid #183a2940;
@@ -181,12 +254,15 @@
  box-shadow:inset 0 -.4rem .5rem #142f2430, 0 .42rem .85rem #183a2920;
  color:#102820;
  cursor:pointer;
+ touch-action:none;
+ user-select:none;
+ -webkit-touch-callout:none;
  -webkit-tap-highlight-color:transparent;
 }
-.al-balloon span {
+.al-balloon>span {
  max-width:100%;
  overflow-wrap:anywhere;
- font:750 clamp(.93rem, 2.45vw, 1.35rem)/1.12 Inter,"Segoe UI",Arial,sans-serif;
+ font:750 clamp(.82rem,2.1vw,1.35rem)/1.12 Inter,"Segoe UI",Arial,sans-serif;
 }
 .al-balloon::before {
  content:"";
@@ -214,18 +290,18 @@
  outline-offset:4px;
 }
 .al-balloon:not(:disabled):hover {filter:brightness(1.1)}
-.al-balloon:disabled {cursor:default}
+.al-balloon:disabled {cursor:default;opacity:.88}
 .al-balloon-holder.is-popped .al-balloon {animation:al-balloon-pop .25s ease-out forwards}
 .al-pop {
  position:absolute;
- top:calc(50% - .4rem);
+ top:50%;
  left:50%;
  pointer-events:none;
 }
 .al-pop i {
  position:absolute;
- width:8px;
- height:11px;
+ width:7px;
+ height:10px;
  border-radius:3px;
  background:var(--al-balloon-main);
  animation:al-fragment .52s ease-out both;
@@ -270,11 +346,20 @@
  pointer-events:none;
  font:700 clamp(1.08rem, 2.8vw, 1.52rem)/1.35 Inter,"Segoe UI",Arial,sans-serif;
 }
-.al-clue {margin:.55rem 0 0;text-align:center;color:var(--muted-foreground);font-size:.93rem}
 .al-balloon-feedback {padding:1rem;border-radius:.85rem}
 .al-balloon-feedback>strong {display:flex;align-items:center;gap:.45rem}
 .al-balloon-feedback p {margin:.3rem 0 .6rem}
 .al-balloon-feedback .primary {min-height:44px}
+@keyframes al-rise {
+ 0% {transform:translate3d(calc(-1 * var(--al-sway)),var(--al-rise-distance),0)}
+ 70% {transform:translate3d(var(--al-sway),1.45rem,0)}
+ 100% {transform:translate3d(0,var(--al-base-y),0)}
+}
+@keyframes al-drift {
+ 0%,100% {transform:translate3d(0,var(--al-base-y),0)}
+ 25% {transform:translate3d(var(--al-sway),calc(var(--al-base-y) + .42rem),0)}
+ 70% {transform:translate3d(calc(-.8 * var(--al-sway)),calc(var(--al-base-y) - .32rem),0)}
+}
 @keyframes al-balloon-pop {
  40% {transform:scale(1.14);opacity:.7}
  100% {transform:scale(1.23);opacity:0;visibility:hidden}
@@ -288,12 +373,15 @@
  .adverbs-links-classroom .lesson-rail ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
  .adverbs-links-classroom .lesson-link {min-width:0;min-height:44px}
  .al-opening,.al-word-grid,.al-rule-grid,.al-cause-result>div {grid-template-columns:minmax(0,1fr)}
- .al-balloon-options {gap:.48rem}
- .al-balloon-holder {width:calc((100% - .96rem)/3);max-width:6.4rem}
- .al-balloon {min-height:4.6rem}
- .al-balloon span {font-size:clamp(.8rem, 3.8vw, 1.03rem)}
+ .adverbs-links-classroom .al-game-layout .lesson-rail ol {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .al-balloon-sky {--al-sky-height:clamp(12.8rem,33vh,18rem);--al-balloon-size:clamp(3.05rem,17vw,5.65rem)}
+ .al-balloon-options {gap:.38rem}
+ .al-balloon>span {font-size:clamp(.66rem,3.15vw,.99rem)}
+ .al-balloon::before {inline-size:.78rem;block-size:.27rem}
 }
 @media(prefers-reduced-motion:reduce){
- .al-pop i,.al-balloon-holder.is-popped .al-balloon {animation:none}
+ .al-balloon-holder,.al-balloon-holder.is-popped .al-balloon {animation:none}
+ .al-balloon-offset {transition:none}
+ .al-pop {display:none}
  .al-balloon-holder.is-popped .al-balloon {visibility:hidden}
 }
