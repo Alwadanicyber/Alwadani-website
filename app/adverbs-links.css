@@ -1,0 +1,299 @@
+.adverbs-links-classroom {
+ --al-accent:#155d4f;
+ --al-warm:#fff3d6;
+ --al-warm-ink:#70422b;
+ --al-soft:#edf7f2;
+ --al-sky:#e5f5f1;
+ --al-slot-line:#157363;
+ --al-slot-fill:#d9f1e6;
+}
+
+:root[data-theme=dark] .adverbs-links-classroom {
+ --al-accent:#a0e6cb;
+ --al-warm:#473a27;
+ --al-warm-ink:#f5d8a5;
+ --al-soft:#223a31;
+ --al-sky:#1b3932;
+ --al-slot-line:#78c8ad;
+ --al-slot-fill:#28584a;
+}
+
+.al-study {
+ display:grid;
+ gap:1rem;
+}
+.al-study :is(p,h3) {margin:0}
+.al-intro {font-size:1.06rem;line-height:1.85}
+.al-opening {
+ display:grid;
+ grid-template-columns:minmax(0, .95fr) minmax(0, 1.05fr);
+ align-items:center;
+ gap:clamp(1rem, 2.5vw, 1.6rem);
+ padding:clamp(.9rem, 2.5vw, 1.5rem);
+ border:1px solid var(--border);
+ border-radius:1.25rem;
+ background:var(--al-warm);
+}
+.al-opening h3 {
+ margin-block-end:.38rem;
+ font-size:clamp(1.35rem, 3vw, 2rem);
+ line-height:1.35;
+ color:var(--al-warm-ink);
+}
+.al-opening img {
+ width:100%;
+ height:auto;
+ display:block;
+ border-radius:.85rem;
+}
+.al-word-grid,.al-rule-grid,.al-cause-result>div {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:.85rem;
+}
+.al-word-card,.al-context-example,.al-cause-result,.al-game-preview {
+ min-width:0;
+ padding:clamp(.85rem, 2vw, 1.15rem);
+ border:1px solid var(--border);
+ border-radius:1rem;
+ background:var(--card);
+}
+.al-word-card {display:grid;align-content:start;gap:.45rem}
+.al-word-heading {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.al-word-heading h3 {
+ color:var(--al-accent);
+ font-size:clamp(1.25rem, 2.6vw, 1.65rem);
+ font-family:Inter,"Segoe UI",Arial,sans-serif;
+}
+.al-word-heading .word-speaker {width:44px;height:44px;flex:none}
+.al-word-card .al-example {
+ padding:.55rem .66rem;
+ border-radius:.6rem;
+ background:var(--al-soft);
+}
+.al-example {
+ overflow-wrap:anywhere;
+ text-align:left;
+ font-family:Inter,"Segoe UI",Arial,sans-serif;
+ font-size:clamp(1rem, 2vw, 1.14rem);
+ line-height:1.55;
+}
+.al-example mark {
+ border-radius:.25rem;
+ padding-inline:.16em;
+ color:var(--al-accent);
+ background:color-mix(in srgb, var(--al-accent) 12%, var(--card));
+ font-weight:750;
+}
+.al-translation {font-size:.91rem;color:var(--muted-foreground)}
+.al-formula {
+ padding:.85rem;
+ border-radius:.75rem;
+ text-align:center;
+ background:var(--al-soft);
+ color:var(--al-accent);
+ font-family:Inter,"Segoe UI",Arial,sans-serif;
+ font-weight:750;
+}
+.al-lesson-tip {
+ display:flex;
+ align-items:flex-start;
+ gap:.65rem;
+ padding:.85rem 1rem;
+ border-radius:.85rem;
+ background:var(--al-warm);
+ color:var(--al-warm-ink);
+}
+.al-lesson-tip svg {flex:none;margin-top:.2rem}
+.al-cause-result {background:var(--al-soft)}
+.al-cause-result>h3 {margin-block-end:.7rem}
+.al-cause-result article {
+ padding:.8rem;
+ border-radius:.75rem;
+ background:var(--card);
+}
+.al-cause-result article>span {
+ font-weight:700;
+ color:var(--al-accent);
+}
+.al-cause-result .al-example {margin-block:.45rem}
+.al-context-example,.al-game-preview {display:grid;gap:.4rem}
+.al-context-example .al-example,.al-game-preview .al-example {font-weight:650}
+.adverbs-links-classroom .correct-sentence .learning-prompt-english {display:block}
+
+.al-balloon-game {display:grid;gap:.85rem}
+.al-balloon-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem}
+.al-balloon-heading p {margin:0}
+.al-balloon-heading .secondary {min-height:44px}
+.al-balloon-arena {position:relative;isolation:isolate}
+.al-balloon-sky {
+ overflow:hidden;
+ padding:clamp(1.05rem, 3vw, 1.75rem) .65rem 1.32rem;
+ border:1px solid var(--border);
+ border-radius:1.2rem 1.2rem 0 0;
+ background:
+  radial-gradient(ellipse at 27% 96%, var(--card) 0%, transparent 59%),
+  linear-gradient(160deg,var(--al-sky),var(--card));
+}
+.al-balloon-options {
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:.65rem clamp(.65rem, 3vw, 1.55rem);
+}
+.al-balloon-holder {
+ --al-balloon-light:#70cebd;
+ --al-balloon-main:#2b9b88;
+ --al-balloon-shadow:#176658;
+ position:relative;
+ display:grid;
+ place-items:center;
+ width:clamp(5.6rem, 12vw, 8.8rem);
+ min-width:0;
+ padding-block-end:.8rem;
+}
+.al-balloon-color-1,.al-balloon-color-4 {
+ --al-balloon-light:#ffb4a5;
+ --al-balloon-main:#ee8f79;
+ --al-balloon-shadow:#aa4e48;
+}
+.al-balloon-color-2,.al-balloon-color-5 {
+ --al-balloon-light:#ffe7a0;
+ --al-balloon-main:#edc260;
+ --al-balloon-shadow:#a67627;
+}
+.al-balloon-color-3 {
+ --al-balloon-light:#c6c4ff;
+ --al-balloon-main:#a6a7ef;
+ --al-balloon-shadow:#635da9;
+}
+.al-balloon {
+ position:relative;
+ display:grid;
+ place-items:center;
+ width:100%;
+ min-height:5.8rem;
+ aspect-ratio:1/.98;
+ padding:.4rem .2rem .55rem;
+ border:1px solid #183a2940;
+ border-radius:50% 50% 47% 47% / 53% 53% 50% 50%;
+ background:radial-gradient(ellipse at 33% 28%, var(--al-balloon-light) 0%, var(--al-balloon-main) 56%, var(--al-balloon-shadow) 100%);
+ box-shadow:inset 0 -.4rem .5rem #142f2430, 0 .42rem .85rem #183a2920;
+ color:#102820;
+ cursor:pointer;
+ -webkit-tap-highlight-color:transparent;
+}
+.al-balloon span {
+ max-width:100%;
+ overflow-wrap:anywhere;
+ font:750 clamp(.93rem, 2.45vw, 1.35rem)/1.12 Inter,"Segoe UI",Arial,sans-serif;
+}
+.al-balloon::before {
+ content:"";
+ position:absolute;
+ inset-inline-start:18%;
+ inset-block-start:16%;
+ inline-size:1.1rem;
+ block-size:.38rem;
+ transform:rotate(-25deg);
+ border-radius:50%;
+ background:#ffffff89;
+ pointer-events:none;
+}
+.al-balloon::after {
+ content:"";
+ position:absolute;
+ inset-block-end:-.49rem;
+ inset-inline-start:calc(50% - .38rem);
+ border:.37rem solid transparent;
+ border-block-end:.55rem solid var(--al-balloon-shadow);
+ pointer-events:none;
+}
+.al-balloon:focus-visible {
+ outline:3px solid var(--al-accent);
+ outline-offset:4px;
+}
+.al-balloon:not(:disabled):hover {filter:brightness(1.1)}
+.al-balloon:disabled {cursor:default}
+.al-balloon-holder.is-popped .al-balloon {animation:al-balloon-pop .25s ease-out forwards}
+.al-pop {
+ position:absolute;
+ top:calc(50% - .4rem);
+ left:50%;
+ pointer-events:none;
+}
+.al-pop i {
+ position:absolute;
+ width:8px;
+ height:11px;
+ border-radius:3px;
+ background:var(--al-balloon-main);
+ animation:al-fragment .52s ease-out both;
+}
+.al-fill-card {
+ position:relative;
+ padding:clamp(.9rem,2.6vw,1.35rem);
+ border:1px solid var(--border);
+ border-top:0;
+ border-radius:0 0 1.2rem 1.2rem;
+ background:var(--card);
+}
+.al-cloze {
+ margin:0;
+ text-align:center;
+ font:700 clamp(1.08rem, 2.8vw, 1.52rem)/1.7 Inter,"Segoe UI",Arial,sans-serif;
+}
+.al-slot {
+ display:inline-grid;
+ place-items:center;
+ min-width:7.8ch;
+ min-height:1.55em;
+ padding:.05em .25em;
+ margin-inline:.1em;
+ border:2px dashed var(--al-slot-line);
+ border-radius:.4em;
+ background:var(--al-soft);
+ vertical-align:middle;
+ color:var(--al-accent);
+}
+.al-slot.is-filled {border-style:solid;background:var(--al-slot-fill)}
+.al-falling-word {
+ position:absolute;
+ z-index:2;
+ visibility:hidden;
+ padding:.1em .35em;
+ border:1px solid var(--al-slot-line);
+ border-radius:.45em;
+ background:var(--al-slot-fill);
+ color:var(--al-accent);
+ white-space:nowrap;
+ pointer-events:none;
+ font:700 clamp(1.08rem, 2.8vw, 1.52rem)/1.35 Inter,"Segoe UI",Arial,sans-serif;
+}
+.al-clue {margin:.55rem 0 0;text-align:center;color:var(--muted-foreground);font-size:.93rem}
+.al-balloon-feedback {padding:1rem;border-radius:.85rem}
+.al-balloon-feedback>strong {display:flex;align-items:center;gap:.45rem}
+.al-balloon-feedback p {margin:.3rem 0 .6rem}
+.al-balloon-feedback .primary {min-height:44px}
+@keyframes al-balloon-pop {
+ 40% {transform:scale(1.14);opacity:.7}
+ 100% {transform:scale(1.23);opacity:0;visibility:hidden}
+}
+@keyframes al-fragment {
+ from {transform:rotate(var(--angle)) translateY(-.8rem);opacity:1}
+ to {transform:rotate(var(--angle)) translateY(-3.5rem) scale(.45);opacity:0}
+}
+
+@media(max-width:540px){
+ .adverbs-links-classroom .lesson-rail ol {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ .adverbs-links-classroom .lesson-link {min-width:0;min-height:44px}
+ .al-opening,.al-word-grid,.al-rule-grid,.al-cause-result>div {grid-template-columns:minmax(0,1fr)}
+ .al-balloon-options {gap:.48rem}
+ .al-balloon-holder {width:calc((100% - .96rem)/3);max-width:6.4rem}
+ .al-balloon {min-height:4.6rem}
+ .al-balloon span {font-size:clamp(.8rem, 3.8vw, 1.03rem)}
+}
+@media(prefers-reduced-motion:reduce){
+ .al-pop i,.al-balloon-holder.is-popped .al-balloon {animation:none}
+ .al-balloon-holder.is-popped .al-balloon {visibility:hidden}
+}

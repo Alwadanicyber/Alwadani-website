@@ -1,7 +1,9 @@
+import {ADVERBS_LINKS_COURSE_ID} from './adverbs-links-learning';
 import type {Result} from './result-ranking';
 export type RankingMode='accuracy'|'speed'|'balanced'|'participation';
 export type RankingChoice='accuracy'|'speed'|'default';
 export function defaultRankingMode(course:string):RankingMode{
+ if(course===ADVERBS_LINKS_COURSE_ID)return 'participation';
  return course==='simple-past-car-rally-grade-4'?'accuracy':course==='what-do-i-need-to-buy-grade-9'?'accuracy':course==='travel-email-time-clauses-grade-9'?'participation':/^unit-[12]-revision-grade-4$/.test(course)?'participation':/^exam-prep-unit-[123]-grade-9$/.test(course)?'participation':['life-stories-time-place-grade-9','helping-at-home-can-grade-4'].includes(course)?'accuracy':course==='present-tenses-grade-4-02'?'participation':'balanced';
 }
 export function parseRankingChoice(value:unknown):RankingChoice{
