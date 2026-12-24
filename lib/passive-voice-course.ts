@@ -1,5 +1,5 @@
 import {PASSIVE_VOICE_COURSE_ID} from './passive-voice-learning';
-import type {Lesson,QuizQuestion,TeacherCourse} from './course-types';
+import type {Definition,Lesson,QuizQuestion,TeacherCourse} from './course-types';
 
 const lessons:Lesson[]=[
  {
@@ -57,6 +57,19 @@ const lessons:Lesson[]=[
   note:'أثناء التحويل راجع أربعة أشياء. حدّد الفاعل الجديد، وحافظ على الزمن، واضبط شكل الفعل، وأبقِ علامة الاستفهام في السؤال.',
   example:'Was the model plane flown by Sami?\nDid Sami fly the model plane?',
   translation:'هل حلّق سامي بالطائرة النموذجية؟ كلا السؤالين يستفسر عن الفعل نفسه.',
+ },
+ {
+  title:'التحويل الكتابي',en:'Write the Transformation',tag:'05',
+  intro:'اقرأ التوجيه تحت كل جملة، ثم اكتب الجملة المحوّلة كاملة بالإنجليزية. راجع الزمن، ومكان الفاعل، وتصريف الفعل قبل التحقق.',
+  formula:'Active ↔ Passive',
+  rules:[
+   ['من المعلوم إلى المجهول','حدّد المفعول به والزمن. في المثال، the bag مفرد ونستخدم was مع التصريف الثالث carried في الماضي.','Lina carried the bag.\nThe bag was carried by Lina.'],
+   ['من المجهول إلى المعلوم','ابدأ بمن قام بالفعل. في المثال the students جمع، لذلك نستخدم open في المضارع البسيط.','The windows are opened by the students each morning.\nThe students open the windows each morning.'],
+   ['راجع السؤال أو النفي','احتفظ بعلامة السؤال ومعنى النفي عند التحويل. في السؤال أدناه نستخدم Did ثم الفعل بصيغته الأساسية في المبني للمعلوم.','Was the report checked by Ali?\nDid Ali check the report?'],
+  ],
+  note:'حافظ على معنى الجملة والكلمات المطلوبة في التوجيه. يمكن تقديم عبارة المكان حيث تسمح الجملة بذلك.',
+  example:'The mechanic repaired the car yesterday.\nThe car was repaired yesterday.',
+  translation:'أصلح الميكانيكي السيارة أمس. ← أُصلحت السيارة أمس.',
  },
 ];
 
@@ -217,17 +230,120 @@ const practice:Item[][]=[
  ],
 ];
 
+type WritingItem={
+ prompt:string;
+ answer:string;
+ alternatives?:string[];
+ reason:string;
+};
+
+const writing:WritingItem[]=[
+ {
+  prompt:'The cleaners wash the windows every morning.\nحوّل إلى المبني للمجهول مع الاحتفاظ بعبارة الوقت. يمكنك حذف من قام بالفعل.',
+  answer:'The windows are washed every morning.',
+  alternatives:[
+   'Every morning, the windows are washed.',
+   'The windows are washed by the cleaners every morning.',
+   'The windows are washed every morning by the cleaners.',
+   'Every morning, the windows are washed by the cleaners.',
+  ],
+  reason:'المفعول به the windows جمع، والجملة في المضارع البسيط. لذلك نستخدم are ثم التصريف الثالث washed. وتبقى every morning لتحديد الوقت.',
+ },
+ {
+  prompt:'Lina drew the picture yesterday.\nحوّل إلى المبني للمجهول مع ذكر اسم لينا والاحتفاظ بوقت الرسم.',
+  answer:'The picture was drawn by Lina yesterday.',
+  alternatives:[
+   'Yesterday, the picture was drawn by Lina.',
+   'The picture was drawn yesterday by Lina.',
+  ],
+  reason:'drew تدل على الماضي البسيط. الفاعل الجديد the picture مفرد، فنستخدم was ثم التصريف الثالث drawn. نذكر من قامت بالرسم بعبارة by Lina.',
+ },
+ {
+  prompt:'They have made many changes in our city.\nحوّل إلى المبني للمجهول. يمكنك تقديم عبارة المكان أو تأخيرها.',
+  answer:'Many changes have been made in our city.',
+  alternatives:[
+   'In our city, many changes have been made.',
+   'Many changes have been made by them in our city.',
+   'Many changes have been made in our city by them.',
+   'In our city, many changes have been made by them.',
+  ],
+  reason:'many changes هي الفاعل النحوي الجديد وهي جمع، فنستخدم have been made في المضارع التام. ويصح وضع in our city في بداية الجملة أو نهايتها.',
+ },
+ {
+  prompt:'Did they call you after class?\nحوّل السؤال إلى المبني للمجهول مع الاحتفاظ بعبارة after class.',
+  answer:'Were you called after class?',
+  alternatives:[
+   'Were you called by them after class?',
+   'Were you called after class by them?',
+  ],
+  reason:'تدل Did على الماضي البسيط. نقدّم Were لأن الفاعل الجديد you، ثم نضع التصريف الثالث called ونحتفظ بعبارة after class.',
+ },
+ {
+  prompt:'Our classroom is decorated by the students every year.\nحوّل إلى المبني للمعلوم مع الاحتفاظ بعبارة الوقت.',
+  answer:'The students decorate our classroom every year.',
+  alternatives:['Every year, the students decorate our classroom.'],
+  reason:'the students هم الفاعل ونبدأ بهم. is decorated في المضارع البسيط، فنكتب decorate مع الفاعل الجمع، ثم نضع our classroom بعد الفعل.',
+ },
+ {
+  prompt:'The bike wasn’t repaired by Omar.\nحوّل إلى المبني للمعلوم وحافظ على النفي.',
+  answer:'Omar didn’t repair the bike.',
+  reason:'نبدأ بـ Omar لأنه من قام بالفعل. wasn’t تدل على النفي في الماضي، ولذلك نستعمل did not أو didn’t ثم الفعل repair بصيغته الأساسية.',
+ },
+ {
+  prompt:'The project has been finished by the students.\nحوّل إلى المبني للمعلوم في الزمن نفسه.',
+  answer:'The students have finished the project.',
+  reason:'نبدأ بـ the students. نحافظ على المضارع التام باستخدام have مع الفاعل الجمع ثم التصريف الثالث finished، ويأتي the project بعده.',
+ },
+ {
+  prompt:'Was the photo taken by Sara?\nحوّل السؤال إلى المبني للمعلوم.',
+  answer:'Did Sara take the photo?',
+  reason:'Was taken في الماضي البسيط. نبدأ سؤال المعلوم بـ Did، ثم Sara، ثم الفعل take بصيغته الأساسية. نضع the photo بعد الفعل.',
+ },
+];
+
 let nextId=1;
-const questions:QuizQuestion[]=practice.flatMap((items,lesson)=>items.map(([prompt,options,correct,reason])=>({
+const guidedQuestions:QuizQuestion[]=practice.flatMap((items,lesson)=>items.map(([prompt,options,correct,reason])=>({
  id:nextId++,lesson,prompt,options,answer:options.indexOf(correct),reason,
 })));
+
+const questions:QuizQuestion[]=[
+ ...guidedQuestions,
+ ...writing.map(({prompt,answer,alternatives,reason},index):QuizQuestion=>({
+  id:guidedQuestions.length+index+1,
+  lesson:lessons.length-1,
+  kind:'sentence-write',
+  prompt,
+  options:[answer,...(alternatives??[])],
+  answer:0,
+  reason,
+ })),
+];
 
 export const passiveVoiceCourse:TeacherCourse={
  id:PASSIVE_VOICE_COURSE_ID,
  grade:'grade-9',
  title:'المبني للمجهول',
- description:'حدّد المفعول به، واعرف الزمن من الفعل والمساعد، وحوّل الجمل والأسئلة بين المعلوم والمجهول. ٢٤ سؤالًا مع تصحيح وشرح السبب.',
+ description:'حدّد المفعول به والزمن، وتدرّب على التحويل بين المعلوم والمجهول. يضم الدرس ٢٤ سؤال اختيار و٨ جمل للتحويل كتابةً، مع تصحيح وشرح السبب.',
  published:1,
  updated:'2026-12-24',
  definition:{lessons,questions},
 };
+
+// Append the writing station to an existing attempt without reinterpreting its answers.
+export function appendPassiveWriting(definition:Definition,published:Definition):Definition|null{
+ const writingIndex=definition.lessons.length;
+ if(published.lessons.length!==writingIndex+1)return null;
+
+ const earlierQuestions=published.questions.filter(q=>q.lesson<writingIndex);
+ const addedQuestions=published.questions.filter(q=>q.lesson===writingIndex);
+ if(!addedQuestions.length||addedQuestions.some(q=>q.kind!=='sentence-write'))return null;
+ if(!definition.lessons.every((lesson,index)=>lesson.en===published.lessons[index].en))return null;
+ if(earlierQuestions.length!==definition.questions.length||
+  !definition.questions.every((question,index)=>question.id===earlierQuestions[index].id&&question.lesson===earlierQuestions[index].lesson))return null;
+
+ return {
+  ...definition,
+  lessons:[...definition.lessons,published.lessons[writingIndex]],
+  questions:[...definition.questions,...addedQuestions],
+ };
+}

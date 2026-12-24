@@ -1,4 +1,16 @@
+import {normalizeSentence} from './tenses-learning';
+
 export const PASSIVE_VOICE_COURSE_ID='passive-voice-grade-9';
+export const PASSIVE_WRITING_MAX_LENGTH=300;
+
+export function normalizePassiveWriting(value:string){
+ return normalizeSentence(value.replace(/[,،؟]/g,' '))
+  .replace(/\bdidn't\b/g,'did not')
+  .replace(/\bwasn't\b/g,'was not')
+  .replace(/\bweren't\b/g,'were not')
+  .replace(/\bhasn't\b/g,'has not')
+  .replace(/\bhaven't\b/g,'have not');
+}
 
 export const objectExample=[
  {part:'They',role:'الفاعل',explanation:'نسأل من قام بالفعل؟ الفاعل هنا هو They.'},

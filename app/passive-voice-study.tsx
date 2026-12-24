@@ -1,9 +1,9 @@
 'use client';
 
-import {useState} from 'react';
-import {ArrowLeft,Lightbulb} from 'lucide-react';
-import type {Lesson} from '@/lib/course-types';
-import {objectExample,objectPronouns,passiveTenses,passiveVerbForms} from '@/lib/passive-voice-learning';
+import {useRef,useState,type FormEvent} from 'react';
+import {ArrowLeft,CheckCircle2,Lightbulb} from 'lucide-react';
+import type {Lesson,PublicCourse} from '@/lib/course-types';
+import {objectExample,objectPronouns,passiveTenses,passiveVerbForms,PASSIVE_WRITING_MAX_LENGTH} from '@/lib/passive-voice-learning';
 import LearningText from './learning-text';
 
 function EnglishExamples({text}:{text:string}){
@@ -21,6 +21,52 @@ export function PassiveVoicePrompt({text}:{text:string}){
    </span>;
   })}
  </span>;
+}
+
+type WriteAnswer={response?:string;correct:number;answerText:string;reason:string};
+
+export function PassiveVoiceWriteQuestion({question,answer,busy,last,onSubmit,onContinue}:{
+ question:PublicCourse['questions'][number];
+ answer?:WriteAnswer;
+ busy:boolean;
+ last:boolean;
+ onSubmit:(text:string)=>Promise<void>;
+ onContinue:()=>void;
+}){
+ const [text,setText]=useState('');
+ const pending=useRef(false);
+ const valid=/[A-Za-z]/.test(text);
+ const fieldId='sentence-write-'+question.id;
+
+ async function submit(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(busy||answer||pending.current||!valid)return;
+  pending.current=true;
+  try{await onSubmit(text.trim());}finally{pending.current=false;}
+ }
+
+ return <section className="pv-write-question" aria-label="تمرين التحويل الكتابي">
+  <div className="pv-write-source"><PassiveVoicePrompt text={question.prompt}/></div>
+  <form onSubmit={submit} aria-busy={busy}>
+   <label htmlFor={fieldId}>اكتب الجملة المحوّلة كاملة بالإنجليزية</label>
+   <textarea id={fieldId} dir="ltr" lang="en" rows={2} value={answer?.response??text}
+    onChange={event=>setText(event.target.value)} readOnly={busy||!!answer}
+    maxLength={PASSIVE_WRITING_MAX_LENGTH} autoComplete="off" autoCorrect="off" spellCheck={false}
+    placeholder="Write the complete sentence." required/>
+   {!answer&&<button type="submit" className="primary" disabled={busy||!valid}>
+    <CheckCircle2 size={18} aria-hidden="true"/> {busy?'جارٍ التصحيح…':'تحقق من التحويل'}
+   </button>}
+  </form>
+  {answer&&<div className={'feedback '+(answer.correct?'success':'correction')} role="status">
+   <strong>{answer.correct?'التحويل صحيح':'راجع التحويل'}</strong>
+   <p className="pv-answer-label">صيغة نموذجية</p>
+   <p className="pv-model-sentence" dir="ltr" lang="en">{answer.answerText}</p>
+   <p><LearningText text={answer.reason}/></p>
+  </div>}
+  {answer&&<button type="button" className="primary pv-write-next" disabled={busy} onClick={onContinue}>
+   {last?'عرض شهادة الإتمام':'الجملة التالية'} <ArrowLeft size={18} aria-hidden="true"/>
+  </button>}
+ </section>;
 }
 
 function ObjectGuide(){
@@ -131,7 +177,7 @@ export default function PassiveVoiceStudy({unit,station,busy,onPractice}:{unit:L
    <p>{unit.translation}</p>
   </div>
   <div className="panel-footer"><button type="button" className="primary" disabled={busy} onClick={onPractice}>
-   جرّب أسئلة المحطة <ArrowLeft size={18} aria-hidden="true"/>
+   {station===4?'ابدأ التحويل الكتابي':'جرّب أسئلة المحطة'} <ArrowLeft size={18} aria-hidden="true"/>
   </button></div>
  </div>;
 }

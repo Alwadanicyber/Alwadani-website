@@ -11,28 +11,44 @@ import {getCompetition} from './course-competition';
 import {getRankingMode} from './course-ranking';
 import {getResultRequirements} from './course-result-requirements';
 import {qualifiesResult} from './result-requirements';
-import {allContinuousTimes} from './continuous-speed';
+import {allContinuousTimes,ensureContinuousSpeed} from './continuous-speed';
+import {MAX_SOLVE_MS} from './solve-time';
 import {rankingUsesTime,compareCompetitionResults} from './ranking-mode';
 import {studentModerationSchema,type StudentParticipation} from './student-moderation';
 export {betterResult,resultPercent} from './result-ranking';
 export type {Result,Rank} from './result-ranking';
 const prepared=new WeakMap<object,Promise<void>>();
 export async function ensureClassroomResults(){const db=database();let ready=prepared.get(db);if(!ready){ready=db.batch([db.prepare('CREATE TABLE IF NOT EXISTS student_sessions(student TEXT PRIMARY KEY REFERENCES students(id),attempt INTEGER NOT NULL DEFAULT 1,started TEXT NOT NULL)'),db.prepare('CREATE TABLE IF NOT EXISTS student_attempts(student TEXT NOT NULL REFERENCES students(id),attempt INTEGER NOT NULL,course TEXT NOT NULL,snapshot TEXT NOT NULL,answers TEXT NOT NULL,reads TEXT NOT NULL,score INTEGER NOT NULL,total INTEGER NOT NULL,answered INTEGER NOT NULL,completed TEXT,created TEXT NOT NULL,PRIMARY KEY(student,attempt))'),db.prepare('CREATE INDEX IF NOT EXISTS idx_student_attempts_course ON student_attempts(course)'),db.prepare(gameSchema),db.prepare('CREATE INDEX IF NOT EXISTS idx_student_game_runs_attempt ON student_game_runs(student,attempt)'),db.prepare(dictationSchema),db.prepare(answerTimingSchema),db.prepare(studentModerationSchema),db.prepare(sentenceResponseSchema)]).then(()=>{}).catch(e=>{prepared.delete(db);throw e;});prepared.set(db,ready);}await ready;}
-export async function archiveAndRestart(id:string,attempt:number,course:TeacherCourse,expectedSnapshot:string|null){
+export async function archiveAndRestart(id:string,attempt:number,course:TeacherCourse,expectedSnapshot:string|null,{preserveProgress=false}={}){
+ if(preserveProgress)await ensureContinuousSpeed();
  const db=database(),now=new Date().toISOString(),saved=JSON.stringify(course);
  // Presentation settings do not change the material a learner has already read.
  const content=(c:TeacherCourse)=>JSON.stringify({...c,studentGender:undefined,studentAccess:undefined,rankingMode:undefined,definition:{...c.definition,studentGender:undefined,studentAccess:undefined}});
  const sameContent=saved===expectedSnapshot||expectedSnapshot!==null&&content(course)===content(JSON.parse(expectedSnapshot));
- await db.batch([
+ const guard='EXISTS(SELECT 1 FROM students WHERE id=? AND snapshot IS ?) AND EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?)';
+ const bindings=[id,expectedSnapshot,id,attempt];
+ const progress=preserveProgress?[
+  db.prepare(`INSERT OR IGNORE INTO student_sentence_answers(student,attempt,question,response)
+   SELECT student,attempt+1,question,response FROM student_sentence_answers WHERE student=? AND attempt=? AND ${guard}`).bind(id,attempt,...bindings),
+  db.prepare(`INSERT OR IGNORE INTO student_answer_times(student,attempt,stage,question,elapsed_ms)
+   SELECT student,attempt+1,stage,question,elapsed_ms FROM student_answer_times WHERE student=? AND attempt=? AND stage='quiz' AND ${guard}`).bind(id,attempt,...bindings),
+  db.prepare(`INSERT OR IGNORE INTO student_speed_clocks(student,attempt,run,elapsed_ms,prefix_ms,valid)
+   SELECT student,attempt+1,'',MIN(?,elapsed_ms+CASE WHEN running_since IS NULL THEN 0 ELSE MAX(0,?-running_since) END),prefix_ms,valid
+   FROM student_speed_clocks WHERE student=? AND attempt=? AND run='' AND ${guard}`).bind(MAX_SOLVE_MS,Date.parse(now),id,attempt,...bindings),
+ ]:[
+  db.prepare(`DELETE FROM answers WHERE student=? AND ${guard}`).bind(id,...bindings),
+  ...(sameContent?[]:[db.prepare(`DELETE FROM reads WHERE student=? AND ${guard}`).bind(id,...bindings)]),
+ ];
+ const applied=await db.batch([
   db.prepare('INSERT OR IGNORE INTO student_sessions(student,attempt,started) SELECT id,1,created FROM students WHERE id=?').bind(id),
   db.prepare(`INSERT OR IGNORE INTO student_attempts(student,attempt,course,snapshot,answers,reads,score,total,answered,completed,created)
    SELECT s.id,?,s.course,COALESCE(s.snapshot,?),COALESCE((SELECT json_group_array(json_object('question',question,'choice',choice,'correct',correct)) FROM answers WHERE student=s.id),'[]'),COALESCE((SELECT json_group_array(lesson) FROM reads WHERE student=s.id),'[]'),COALESCE((SELECT SUM(correct) FROM answers WHERE student=s.id),0),COALESCE(json_array_length(s.snapshot,'$.definition.questions'),?),(SELECT COUNT(*) FROM answers WHERE student=s.id),s.completed,?
    FROM students s JOIN student_sessions v ON v.student=s.id WHERE s.id=? AND v.attempt=? AND s.snapshot IS ?`).bind(attempt,saved,course.definition.questions.length,now,id,attempt,expectedSnapshot),
-  db.prepare('DELETE FROM answers WHERE student=? AND EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?) AND EXISTS(SELECT 1 FROM students WHERE id=? AND snapshot IS ?)').bind(id,id,attempt,id,expectedSnapshot),
-  ...(sameContent?[]:[db.prepare('DELETE FROM reads WHERE student=? AND EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?) AND EXISTS(SELECT 1 FROM students WHERE id=? AND snapshot IS ?)').bind(id,id,attempt,id,expectedSnapshot)]),
+  ...progress,
   db.prepare('UPDATE students SET snapshot=?,completed=NULL WHERE id=? AND snapshot IS ? AND EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?)').bind(saved,id,expectedSnapshot,id,attempt),
   db.prepare('UPDATE student_sessions SET attempt=attempt+1,started=? WHERE student=? AND attempt=? AND EXISTS(SELECT 1 FROM students WHERE id=? AND snapshot=?)').bind(now,id,attempt,id,saved)
  ]);
+ return applied.at(-1)?.meta.changes===1;
 }
 export async function classroomResults(course:TeacherCourse,studentId?:string,teacherView=false){
  const db=database();
