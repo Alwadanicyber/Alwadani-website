@@ -3,8 +3,8 @@ export const PASSIVE_VOICE_COURSE_ID='passive-voice-grade-9';
 export const objectExample=[
  {part:'They',role:'الفاعل',explanation:'نسأل من قام بالفعل؟ الفاعل هنا هو They.'},
  {part:'have made',role:'الفعل',explanation:'نجد الفعل have made. وجود have مع التصريف الثالث made يدل على المضارع التام.'},
- {part:'many changes',role:'المفعول به',explanation:'نسأل ماذا أحدثوا؟ الإجابة many changes. ننقل العبارة كاملة إلى بداية الجملة.'},
- {part:'in our city.',role:'المكان',explanation:'نسأل أين حدثت التغييرات؟ عبارة in our city تحدد المكان وتبقى في الجملة بعد التحويل.'},
+ {part:'many changes',role:'المفعول به',explanation:'نسأل ماذا أحدثوا؟ الإجابة many changes. ننقل العبارة كاملة لتصبح الفاعل النحوي في المبني للمجهول.'},
+ {part:'in our city.',role:'المكان',explanation:'نسأل أين حدثت التغييرات؟ عبارة in our city تحدد المكان. بعد التحويل، يمكنك وضعها في بداية الجملة أو في نهايتها.'},
 ];
 
 export const passiveTenses=[

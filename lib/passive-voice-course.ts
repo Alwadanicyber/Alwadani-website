@@ -71,10 +71,10 @@ const practice:Item[][]=[
    'اسأل ماذا غسلت مها؟ الجواب the blue car كاملًا. Maha هي فاعلة الغسل، وin front of the house تحدد المكان.',
   ],
   [
-   'They have made many changes in our city.\nأي عبارة ننقل إلى البداية عند التحويل؟',
+   'They have made many changes in our city.\nأي عبارة تصبح الفاعل النحوي بعد التحويل؟',
    ['our city','They','many changes','have made'],
    'many changes',
-   'اسأل ماذا أحدثوا؟ الجواب many changes. أما in our city فتجيب عن أين، ولذلك نقول Many changes have been made in our city.',
+   'اسأل ماذا أحدثوا؟ الجواب many changes، وهي الفاعل النحوي بعد التحويل. عبارة in our city تحدد المكان ويمكن وضعها أول الجملة أو آخرها.',
   ],
   [
    'The baby slept for two hours.\nما الذي تجده عند البحث عن المفعول به؟',
@@ -150,7 +150,7 @@ const practice:Item[][]=[
    'They have made many changes in our city.\nأي تحويل يبدأ بالمفعول به ويحافظ على الزمن؟',
    ['Many changes were made in our city.','Many changes has been made in our city.','Our city has been made many changes.','Many changes have been made in our city.'],
    'Many changes have been made in our city.',
-   'المفعول به هو many changes وهو جمع. نحافظ على المضارع التام باستخدام have been + made، وتبقى in our city لتحديد المكان.',
+   'المفعول به هو many changes وهو جمع. نستخدم have been made للمضارع التام. طلب السؤال البدء بـ many changes، ويصح أيضًا تقديم عبارة المكان كما في In our city, many changes have been made.',
   ],
   [
    'Nora didn’t write the report.\nاختر التحويل الذي يحتفظ بالنفي واسم نورا.',

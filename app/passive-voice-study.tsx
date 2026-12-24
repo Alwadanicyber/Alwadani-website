@@ -34,10 +34,18 @@ function ObjectGuide(){
    </button>)}
   </div>
   <p className="pv-role-feedback" aria-live="polite"><LearningText text={objectExample[selected].explanation}/></p>
-  <div className="pv-pair">
-   <span>بعد التحويل</span>
-   <p dir="ltr" lang="en"><mark>Many changes</mark> <strong>have been made</strong> in our city.</p>
+  <p><strong>الجملتان صحيحتان.</strong> المعنى في الحالتين هو «أُجريت تغييرات كثيرة في مدينتنا».</p>
+  <div className="pv-rule-grid pv-place-variants">
+   <div className="pv-pair">
+    <span>المكان في نهاية الجملة</span>
+    <p dir="ltr" lang="en"><mark>Many changes</mark> <strong>have been made</strong> in our city.</p>
+   </div>
+   <div className="pv-pair">
+    <span>المكان في بداية الجملة</span>
+    <p dir="ltr" lang="en">In our city, <mark>many changes</mark> <strong>have been made</strong>.</p>
+   </div>
   </div>
+  <p><LearningText text="لاحظ الفاصلة بعد in our city في الصيغة الثانية. في الصيغتين، many changes هي الفاعل النحوي، ولذلك نستعمل have been made."/></p>
  </section>;
 }
 
