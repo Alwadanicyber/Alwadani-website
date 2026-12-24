@@ -1,0 +1,49 @@
+export const PASSIVE_VOICE_COURSE_ID='passive-voice-grade-9';
+
+export const objectExample=[
+ {part:'They',role:'الفاعل',explanation:'نسأل من قام بالفعل؟ الفاعل هنا هو They.'},
+ {part:'have made',role:'الفعل',explanation:'نجد الفعل have made. وجود have مع التصريف الثالث made يدل على المضارع التام.'},
+ {part:'many changes',role:'المفعول به',explanation:'نسأل ماذا أحدثوا؟ الإجابة many changes. ننقل العبارة كاملة إلى بداية الجملة.'},
+ {part:'in our city.',role:'المكان',explanation:'نسأل أين حدثت التغييرات؟ عبارة in our city تحدد المكان وتبقى في الجملة بعد التحويل.'},
+];
+
+export const passiveTenses=[
+ {
+  id:'present',label:'المضارع البسيط',english:'Simple present',
+  signal:'نبحث عن الفعل بصيغته الأساسية أو مع s، وعن do أو does في السؤال. كلمات مثل every day تساعدنا على فهم العادة.',
+  verb:'checks',time:' every day.',singular:'is',plural:'are',
+  agreement:['am','is','are'],
+ },
+ {
+  id:'past',label:'الماضي البسيط',english:'Simple past',
+  signal:'نبحث عن التصريف الثاني مثل wrote أو cleaned. في السؤال تدل Did على الماضي، ويأتي بعدها الفعل بصيغته الأساسية.',
+  verb:'checked',time:' yesterday.',singular:'was',plural:'were',
+  agreement:['was','was','were'],
+ },
+ {
+  id:'perfect',label:'المضارع التام',english:'Present perfect',
+  signal:'نبحث عن has أو have يتبعها التصريف الثالث مثل has written أو have seen. عند التحويل نضيف been ونختار has أو have حسب الفاعل الجديد.',
+  verb:'has checked',time:'.',singular:'has been',plural:'have been',
+  agreement:['have been','has been','have been'],
+ },
+] as const;
+
+export const objectPronouns=[
+ ['me','I'],
+ ['him','he'],
+ ['her','she'],
+ ['us','we'],
+ ['them','they'],
+ ['you','you'],
+ ['it','it'],
+] as const;
+
+export const passiveVerbForms=[
+ ['make','made','made'],
+ ['write','wrote','written'],
+ ['break','broke','broken'],
+ ['take','took','taken'],
+ ['steal','stole','stolen'],
+ ['fly','flew','flown'],
+ ['invite','invited','invited'],
+] as const;

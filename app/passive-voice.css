@@ -1,0 +1,143 @@
+.passive-classroom {
+ --pv-ink:#135d50;
+ --pv-soft:#e6f4ee;
+ --pv-verb:#204c92;
+ --pv-verb-soft:#e6eefb;
+ --pv-tip:#f9efda;
+ --pv-tip-ink:#70501f;
+}
+:root[data-theme=dark] .passive-classroom {
+ --pv-ink:#b0ead7;
+ --pv-soft:#223f36;
+ --pv-verb:#c1d9ff;
+ --pv-verb-soft:#273b5c;
+ --pv-tip:#403621;
+ --pv-tip-ink:#f8dfa2;
+}
+
+.pv-study {display:grid;gap:1rem;min-width:0}
+.pv-study :is(h3,p) {margin:0}
+.pv-study h3 {font-size:1.08rem;line-height:1.6}
+.pv-study p {line-height:1.75}
+.pv-intro {font-size:1.05rem}
+.pv-formula {
+ padding:.75rem;
+ text-align:center;
+ border-radius:.7rem;
+ background:var(--pv-soft);
+ color:var(--pv-ink);
+ font:700 1.04rem/1.55 Inter,"Segoe UI",Arial,sans-serif;
+}
+.pv-workbench,.pv-rule,.pv-table-wrap {
+ min-width:0;
+ padding:clamp(.85rem,2vw,1.15rem);
+ border:1px solid var(--border);
+ border-radius:1rem;
+ background:var(--card);
+}
+.pv-workbench {display:grid;gap:.7rem}
+.pv-rule-grid {
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:.8rem;
+}
+.pv-rule {display:grid;align-content:start;gap:.45rem}
+.pv-examples {display:grid;gap:.3rem}
+.pv-examples p,.pv-pair p {
+ overflow-wrap:anywhere;
+ border-radius:.55rem;
+ background:var(--pv-soft);
+ padding:.45rem .65rem;
+ font:620 1.02rem/1.55 Inter,"Segoe UI",Arial,sans-serif;
+ text-align:left;
+}
+.pv-role-row,.pv-controls,.pv-pronouns {display:flex;flex-wrap:wrap;gap:.5rem}
+.pv-role,.pv-toggle {
+ min-height:44px;
+ display:grid;
+ align-content:center;
+ justify-items:center;
+ gap:.16rem;
+ padding:.45rem .65rem;
+ border:1px solid var(--border);
+ border-radius:.6rem;
+ background:var(--card);
+ color:var(--foreground);
+}
+.pv-role {flex:1 1 115px}
+.pv-toggle {flex:1 1 105px}
+.pv-toggle small,.pv-role small {color:var(--muted-foreground);font-size:.82em}
+.pv-role>span {font:700 1rem/1.4 Inter,"Segoe UI",Arial,sans-serif}
+.pv-role[aria-pressed=true],.pv-toggle[aria-pressed=true] {
+ border-color:var(--pv-ink);
+ background:var(--pv-soft);
+ color:var(--pv-ink);
+}
+.pv-role-feedback {min-height:3em}
+.pv-number {justify-content:start}
+.pv-number .pv-toggle {flex:0 1 auto}
+.pv-tense-result,.pv-pair {display:grid;gap:.45rem;min-width:0}
+.pv-pair>span {font-weight:700;color:var(--muted-foreground)}
+.pv-pair p {background:var(--background);border:1px solid var(--border)}
+.pv-pair mark,.pv-pair strong {
+ -webkit-box-decoration-break:clone;
+ box-decoration-break:clone;
+ border-radius:.25em;
+ padding:.1em .17em;
+}
+.pv-pair mark {background:var(--pv-soft);color:var(--pv-ink);font-weight:750}
+.pv-pair strong {background:var(--pv-verb-soft);color:var(--pv-verb)}
+
+.pv-pronouns {margin:0;padding:0;list-style:none}
+.pv-pronouns li {padding:.35rem .6rem;border-radius:.5rem;background:var(--pv-soft)}
+.pv-pronouns strong {color:var(--pv-ink)}
+.pv-table {
+ width:100%;
+ border-collapse:collapse;
+ table-layout:fixed;
+ text-align:center;
+}
+.pv-table caption {padding:0 0 .55rem;text-align:right;font-weight:750}
+.pv-table :is(th,td) {
+ border:1px solid var(--border);
+ padding:.45rem .3rem;
+ overflow-wrap:anywhere;
+ font-size:clamp(.82rem,2.3vw,1rem);
+}
+.pv-table thead,.pv-table tbody td strong {background:var(--pv-soft);color:var(--pv-ink)}
+.pv-table tbody td strong {padding:.1em .26em;border-radius:.2em}
+.pv-tip {
+ display:flex;
+ align-items:flex-start;
+ gap:.55rem;
+ padding:.75rem .85rem;
+ border-radius:.75rem;
+ background:var(--pv-tip);
+ color:var(--pv-tip-ink);
+}
+.pv-tip svg {flex:none;margin-top:.22rem}
+.pv-example-summary>p {font-size:.92rem;color:var(--muted-foreground)}
+.pv-prompt {
+ display:grid;
+ gap:.42rem;
+ min-width:0;
+ width:100%;
+ text-align:center;
+}
+.pv-prompt-english {
+ font:700 clamp(1.05rem,2.4vw,1.5rem)/1.6 Inter,"Segoe UI",Arial,sans-serif;
+ overflow-wrap:anywhere;
+}
+.pv-prompt-hint {
+ color:var(--muted-foreground);
+ font-size:clamp(.95rem,2vw,1.1rem);
+ line-height:1.7;
+}
+.pv-prompt-english+.pv-prompt-hint {border-top:1px solid var(--border);padding-top:.5rem}
+.passive-classroom .correct-sentence .pv-prompt {padding:.2rem .35rem}
+
+@media(max-width:650px) {
+ .pv-rule-grid {grid-template-columns:minmax(0,1fr)}
+ .pv-workbench,.pv-rule,.pv-table-wrap {padding:.75rem}
+ .pv-role {flex-basis:91px}
+}
