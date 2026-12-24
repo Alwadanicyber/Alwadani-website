@@ -1,6 +1,6 @@
 import {ADVERBS_LINKS_COURSE_ID} from '@/lib/adverbs-links-learning';
 import {PASSIVE_VOICE_COURSE_ID,PASSIVE_WRITING_MAX_LENGTH,normalizePassiveWriting} from '@/lib/passive-voice-learning';
-import {appendPassiveWriting,evaluatePassiveWriting} from '@/lib/passive-voice-course';
+import {appendPassiveWriting,evaluatePassiveWriting,refreshPassiveIntro} from '@/lib/passive-voice-course';
 import {addFourthAdverbsBalloon} from '@/lib/adverbs-links-course';
 import {PAST_SIMPLE_COURSE_ID} from '@/lib/past-simple-learning';
 import {QUANTITY_COURSE_ID} from '@/lib/quantity-learning';
@@ -58,6 +58,7 @@ async function context(req:Request,courseId:string){
    course=JSON.parse(student.snapshot);
    if(updated)migrated='أُضيفت محطة التحويل الكتابي. تابع من آخر إجابة محفوظة.';
   }
+  course={...course,definition:refreshPassiveIntro(course.definition)};
  }
  // Wording follows the teacher's latest setting; saved questions and grades stay intact.
  const rankingMode=await getRankingMode(courseId),presentation:TeacherCourse={...stableCourse(course),studentGender:publicCourse(latest).studentGender,studentAccess:courseStudentAccess(latest),rankingMode};

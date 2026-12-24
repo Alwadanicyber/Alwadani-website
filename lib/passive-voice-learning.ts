@@ -21,6 +21,12 @@ export function normalizePassiveWriting(value:string){
 }
 
 export const objectExample=[
+ {part:'Ali',role:'الفاعل',explanation:'نسأل من فتح الباب؟ الجواب Ali، فهو من قام بالفعل.'},
+ {part:'opened',role:'الفعل',explanation:'كلمة opened تعني «فتحَ». وهي تخبرنا بما فعله عليّ.'},
+ {part:'the door.',role:'المفعول به',explanation:'نسأل ماذا فتح عليّ؟ الجواب the door. ننقل العبارة كاملة إلى بداية الجملة عند التحويل.'},
+];
+
+export const placeExample=[
  {part:'They',role:'الفاعل',explanation:'نسأل من قام بالفعل؟ الفاعل هنا هو They.'},
  {part:'have made',role:'الفعل',explanation:'نجد الفعل have made. وجود have مع التصريف الثالث made يدل على المضارع التام.'},
  {part:'many changes',role:'المفعول به',explanation:'نسأل ماذا أحدثوا؟ الإجابة many changes. ننقل العبارة كاملة لتصبح الفاعل النحوي في المبني للمجهول.'},

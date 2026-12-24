@@ -2,6 +2,16 @@ import {PASSIVE_VOICE_COURSE_ID} from './passive-voice-learning';
 import {gradePassiveTransformation,type PassiveWritingGrammar} from './passive-writing-grading';
 import type {Definition,Lesson,QuizQuestion,TeacherCourse} from './course-types';
 
+const objectAndPlaceRule=[
+ 'فرّق بين المفعول به والمكان',
+ 'نسأل ماذا فتح عليّ؟ الجواب the door، وهو المفعول به. ونسأل أين فتحه؟ الجواب at school، وهو المكان.',
+ 'Ali opened the door at school.',
+];
+const introductoryExample={
+ example:'Ali opened the door.\nThe door was opened by Ali.',
+ translation:'فتح عليّ الباب. ← فُتح الباب على يد عليّ.',
+};
+
 const lessons:Lesson[]=[
  {
   title:'تحديد المفعول به',en:'Find the Object',tag:'01',
@@ -9,13 +19,12 @@ const lessons:Lesson[]=[
   formula:'Who did it? → Subject  ·  Did what or whom? → Object',
   rules:[
    ['ابدأ بالفعل','اسأل من قام بالفعل لتحصل على الفاعل. ثم اسأل ماذا أو من وقع عليه الفعل لتحصل على المفعول به. خذ العبارة كاملة مع الكلمات التي تصفها.','Maha washed the blue car.'],
-   ['فرّق بين المفعول به والمكان','اسأل ماذا أحدثوا؟ الجواب many changes. واسأل أين؟ الجواب in our city. تستطيع تقديم عبارة المكان وتظل many changes هي الفاعل النحوي في الجملة الجديدة.','In our city, many changes have been made.'],
+   objectAndPlaceRule,
    ['تحقّق من وجود مفعول به','إذا لم تجد مفعولًا به مباشرًا، فلا تطبّق طريقة التحويل هذه. في المثال، for two hours تبيّن المدة.','The baby slept for two hours.'],
    ['عندما تجد مفعولين','في المثال، a difficult exam هو الشيء الذي أعطاه المعلم، وus تدل على من تلقّاه. مع الفعل give يمكن أن تبدأ صيغة المبني للمجهول بأي منهما حسب ما تريد التركيز عليه.','We were given a difficult exam.\nA difficult exam was given to us.'],
   ],
   note:'عندما يتقدّم الضمير إلى مكان الفاعل، نستخدم صورته المناسبة. تتحوّل me إلى I، وus إلى we، وthem إلى they.',
-  example:'They have made many changes in our city.\nMany changes have been made in our city.',
-  translation:'أحدثوا تغييرات كثيرة في مدينتنا. ← أُجريت تغييرات كثيرة في مدينتنا.',
+  ...introductoryExample,
  },
  {
   title:'تحديد الزمن واختيار المساعد',en:'Recognize the Tense',tag:'02',
@@ -358,6 +367,24 @@ export const passiveVoiceCourse:TeacherCourse={
  updated:'2026-12-24',
  definition:{lessons,questions},
 };
+
+// Refresh the original teaching examples without changing questions or teacher edits.
+export function refreshPassiveIntro(definition:Definition):Definition{
+ const [first,...remaining]=definition.lessons;
+ if(first?.en!==lessons[0].en)return definition;
+
+ const legacyRule=[
+  'فرّق بين المفعول به والمكان',
+  'اسأل ماذا أحدثوا؟ الجواب many changes. واسأل أين؟ الجواب in our city. تستطيع تقديم عبارة المكان وتظل many changes هي الفاعل النحوي في الجملة الجديدة.',
+  'In our city, many changes have been made.',
+ ];
+ const rules=first.rules.map(rule=>legacyRule.every((text,index)=>text===rule[index])?objectAndPlaceRule:rule);
+ const legacyExample=first.example==='They have made many changes in our city.\nMany changes have been made in our city.'&&
+  first.translation==='أحدثوا تغييرات كثيرة في مدينتنا. ← أُجريت تغييرات كثيرة في مدينتنا.';
+ if(!legacyExample&&rules.every((rule,index)=>rule===first.rules[index]))return definition;
+
+ return {...definition,lessons:[{...first,rules,...(legacyExample?introductoryExample:{})},...remaining]};
+}
 
 // Append the writing station to an existing attempt without reinterpreting its answers.
 export function appendPassiveWriting(definition:Definition,published:Definition):Definition|null{

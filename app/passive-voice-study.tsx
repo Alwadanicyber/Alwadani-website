@@ -1,9 +1,9 @@
 'use client';
 
-import {useRef,useState,type FormEvent} from 'react';
+import {useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowLeft,CheckCircle2,Lightbulb} from 'lucide-react';
 import type {Lesson,PublicCourse} from '@/lib/course-types';
-import {objectExample,objectPronouns,passiveTenses,passiveVerbForms,PASSIVE_WRITING_MAX_LENGTH} from '@/lib/passive-voice-learning';
+import {objectExample,objectPronouns,passiveTenses,passiveVerbForms,placeExample,PASSIVE_WRITING_MAX_LENGTH} from '@/lib/passive-voice-learning';
 import LearningText from './learning-text';
 
 function EnglishExamples({text}:{text:string}){
@@ -70,17 +70,24 @@ export function PassiveVoiceWriteQuestion({question,answer,busy,last,onSubmit,on
  </section>;
 }
 
-function ObjectGuide(){
+function ObjectGuide({parts,title,children}:{parts:typeof objectExample;title:string;children?:ReactNode}){
  const [selected,setSelected]=useState(2);
- return <section className="pv-workbench" aria-labelledby="pv-object-guide">
-  <h3 id="pv-object-guide">اضغط كل جزء لتعرف وظيفته</h3>
+ const headingId=useId();
+ return <section className="pv-workbench" aria-labelledby={headingId}>
+  <h3 id={headingId}>{title}</h3>
   <div className="pv-role-row" dir="ltr" role="group" aria-label="أجزاء الجملة">
-   {objectExample.map((item,index)=><button key={item.role} type="button" className="pv-role"
+   {parts.map((item,index)=><button key={item.role} type="button" className="pv-role"
     aria-pressed={selected===index} onClick={()=>setSelected(index)}>
     <span lang="en">{item.part}</span><small dir="rtl" lang="ar">{item.role}</small>
    </button>)}
   </div>
-  <p className="pv-role-feedback" aria-live="polite"><LearningText text={objectExample[selected].explanation}/></p>
+  <p className="pv-role-feedback" aria-live="polite"><LearningText text={parts[selected].explanation}/></p>
+  {children}
+ </section>;
+}
+
+function PlaceGuide(){
+ return <ObjectGuide parts={placeExample} title="عبارة المكان في المضارع التام">
   <p><strong>الجملتان صحيحتان.</strong> المعنى في الحالتين هو «أُجريت تغييرات كثيرة في مدينتنا».</p>
   <div className="pv-rule-grid pv-place-variants">
    <div className="pv-pair">
@@ -93,7 +100,7 @@ function ObjectGuide(){
    </div>
   </div>
   <p><LearningText text="لاحظ الفاصلة بعد in our city في الصيغة الثانية. في الصيغتين، many changes هي الفاعل النحوي، ولذلك نستعمل have been made."/></p>
- </section>;
+ </ObjectGuide>;
 }
 
 function TenseGuide(){
@@ -155,10 +162,14 @@ function VerbTable(){
 }
 
 export default function PassiveVoiceStudy({unit,station,busy,onPractice}:{unit:Lesson;station:number;busy:boolean;onPractice:()=>void}){
+ const example=<div className="pv-rule pv-example-summary">
+  <EnglishExamples text={unit.example}/>
+  <p>{unit.translation}</p>
+ </div>;
  return <div className="pv-study" dir="rtl" lang="ar">
   <p className="pv-intro"><LearningText text={unit.intro}/></p>
   <p className="pv-formula" dir="ltr" lang="en">{unit.formula}</p>
-  {station===0&&<ObjectGuide/>}
+  {station===0&&<><ObjectGuide parts={objectExample} title="اضغط كل جزء لتعرف وظيفته"/>{example}</>}
   {station===1&&<><TenseGuide/><AgreementTable/></>}
   <div className="pv-rule-grid">{unit.rules.map(([title,description,example],index)=><article key={index} className="pv-rule">
    <h3><LearningText text={title}/></h3>
@@ -171,12 +182,9 @@ export default function PassiveVoiceStudy({unit,station,busy,onPractice}:{unit:L
     {objectPronouns.map(([object,subject])=><li key={object}>{object} → <strong>{subject}</strong></li>)}
    </ul>
   </section>}
-  {station===2&&<VerbTable/>}
+  {station===2&&<><VerbTable/><PlaceGuide/></>}
   <aside className="pv-tip"><Lightbulb size={20} aria-hidden="true"/><p><LearningText text={unit.note}/></p></aside>
-  <div className="pv-rule pv-example-summary">
-   <EnglishExamples text={unit.example}/>
-   <p>{unit.translation}</p>
-  </div>
+  {station!==0&&example}
   <div className="panel-footer"><button type="button" className="primary" disabled={busy} onClick={onPractice}>
    {station===4?'ابدأ التحويل الكتابي':'جرّب أسئلة المحطة'} <ArrowLeft size={18} aria-hidden="true"/>
   </button></div>
