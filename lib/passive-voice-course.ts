@@ -1,4 +1,5 @@
 import {PASSIVE_VOICE_COURSE_ID} from './passive-voice-learning';
+import {gradePassiveTransformation,type PassiveWritingGrammar} from './passive-writing-grading';
 import type {Definition,Lesson,QuizQuestion,TeacherCourse} from './course-types';
 
 const lessons:Lesson[]=[
@@ -67,7 +68,7 @@ const lessons:Lesson[]=[
    ['من المجهول إلى المعلوم','ابدأ بمن قام بالفعل. في المثال the students جمع، لذلك نستخدم open في المضارع البسيط.','The windows are opened by the students each morning.\nThe students open the windows each morning.'],
    ['راجع السؤال أو النفي','احتفظ بعلامة السؤال ومعنى النفي عند التحويل. في السؤال أدناه نستخدم Did ثم الفعل بصيغته الأساسية في المبني للمعلوم.','Was the report checked by Ali?\nDid Ali check the report?'],
   ],
-  note:'حافظ على معنى الجملة والكلمات المطلوبة في التوجيه. يمكن تقديم عبارة المكان حيث تسمح الجملة بذلك.',
+  note:'حافظ على معنى الجملة والأسماء المطلوبة في السؤال. يعتمد التصحيح على تركيب الجملة ومعناها مع تجاهل اختلاف الترقيم.',
   example:'The mechanic repaired the car yesterday.\nThe car was repaired yesterday.',
   translation:'أصلح الميكانيكي السيارة أمس. ← أُصلحت السيارة أمس.',
  },
@@ -234,6 +235,7 @@ type WritingItem={
  prompt:string;
  answer:string;
  alternatives?:string[];
+ grammar:PassiveWritingGrammar;
  reason:string;
 };
 
@@ -241,6 +243,10 @@ const writing:WritingItem[]=[
  {
   prompt:'The cleaners wash the windows every morning.\nحوّل إلى المبني للمجهول مع الاحتفاظ بعبارة الوقت. يمكنك حذف من قام بالفعل.',
   answer:'The windows are washed every morning.',
+  grammar:{
+   subject:['the windows'],auxiliary:'are',verb:['washed'],
+   modifier:{label:'الوقت',words:['every morning','each morning']},agent:{words:['by the cleaners']},
+  },
   alternatives:[
    'Every morning, the windows are washed.',
    'The windows are washed by the cleaners every morning.',
@@ -252,6 +258,10 @@ const writing:WritingItem[]=[
  {
   prompt:'Lina drew the picture yesterday.\nحوّل إلى المبني للمجهول مع ذكر اسم لينا والاحتفاظ بوقت الرسم.',
   answer:'The picture was drawn by Lina yesterday.',
+  grammar:{
+   subject:['the picture'],auxiliary:'was',verb:['drawn'],
+   modifier:{label:'الوقت',words:['yesterday']},agent:{words:['by Lina'],required:true},
+  },
   alternatives:[
    'Yesterday, the picture was drawn by Lina.',
    'The picture was drawn yesterday by Lina.',
@@ -261,6 +271,10 @@ const writing:WritingItem[]=[
  {
   prompt:'They have made many changes in our city.\nحوّل إلى المبني للمجهول. يمكنك تقديم عبارة المكان أو تأخيرها.',
   answer:'Many changes have been made in our city.',
+  grammar:{
+   subject:['many changes'],auxiliary:'have been',verb:['made'],
+   modifier:{label:'المكان',words:['in our city']},agent:{words:['by them']},
+  },
   alternatives:[
    'In our city, many changes have been made.',
    'Many changes have been made by them in our city.',
@@ -272,6 +286,10 @@ const writing:WritingItem[]=[
  {
   prompt:'Did they call you after class?\nحوّل السؤال إلى المبني للمجهول مع الاحتفاظ بعبارة after class.',
   answer:'Were you called after class?',
+  grammar:{
+   subject:['you'],auxiliary:'were',verb:['called'],question:true,
+   modifier:{label:'الوقت',words:['after class','after the class']},agent:{words:['by them']},
+  },
   alternatives:[
    'Were you called by them after class?',
    'Were you called after class by them?',
@@ -281,25 +299,37 @@ const writing:WritingItem[]=[
  {
   prompt:'Our classroom is decorated by the students every year.\nحوّل إلى المبني للمعلوم مع الاحتفاظ بعبارة الوقت.',
   answer:'The students decorate our classroom every year.',
+  grammar:{
+   subject:['the students','the pupils'],verb:['decorate'],object:['our classroom'],
+   modifier:{label:'الوقت',words:['every year','each year','annually','yearly']},
+  },
   alternatives:['Every year, the students decorate our classroom.'],
   reason:'the students هم الفاعل ونبدأ بهم. is decorated في المضارع البسيط، فنكتب decorate مع الفاعل الجمع، ثم نضع our classroom بعد الفعل.',
  },
  {
   prompt:'The bike wasn’t repaired by Omar.\nحوّل إلى المبني للمعلوم وحافظ على النفي.',
   answer:'Omar didn’t repair the bike.',
+  grammar:{subject:['Omar'],auxiliary:'did not',verb:['repair','fix'],object:['the bike','the bicycle']},
   reason:'نبدأ بـ Omar لأنه من قام بالفعل. wasn’t تدل على النفي في الماضي، ولذلك نستعمل did not أو didn’t ثم الفعل repair بصيغته الأساسية.',
  },
  {
   prompt:'The project has been finished by the students.\nحوّل إلى المبني للمعلوم في الزمن نفسه.',
   answer:'The students have finished the project.',
+  grammar:{subject:['the students','the pupils'],auxiliary:'have',verb:['finished','completed'],object:['the project']},
   reason:'نبدأ بـ the students. نحافظ على المضارع التام باستخدام have مع الفاعل الجمع ثم التصريف الثالث finished، ويأتي the project بعده.',
  },
  {
   prompt:'Was the photo taken by Sara?\nحوّل السؤال إلى المبني للمعلوم.',
   answer:'Did Sara take the photo?',
+  grammar:{subject:['Sara'],auxiliary:'did',verb:['take'],object:['the photo','the photograph'],question:true},
   reason:'Was taken في الماضي البسيط. نبدأ سؤال المعلوم بـ Did، ثم Sara، ثم الفعل take بصيغته الأساسية. نضع the photo بعد الفعل.',
  },
 ];
+
+export function evaluatePassiveWriting(question:QuizQuestion,response:string){
+ const item=writing.find(entry=>entry.prompt===question.prompt&&entry.answer===question.options[question.answer]);
+ return gradePassiveTransformation(question,response,item?.grammar);
+}
 
 let nextId=1;
 const guidedQuestions:QuizQuestion[]=practice.flatMap((items,lesson)=>items.map(([prompt,options,correct,reason])=>({

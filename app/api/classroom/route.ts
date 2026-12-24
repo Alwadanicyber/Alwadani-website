@@ -1,6 +1,6 @@
 import {ADVERBS_LINKS_COURSE_ID} from '@/lib/adverbs-links-learning';
 import {PASSIVE_VOICE_COURSE_ID,PASSIVE_WRITING_MAX_LENGTH,normalizePassiveWriting} from '@/lib/passive-voice-learning';
-import {appendPassiveWriting} from '@/lib/passive-voice-course';
+import {appendPassiveWriting,evaluatePassiveWriting} from '@/lib/passive-voice-course';
 import {addFourthAdverbsBalloon} from '@/lib/adverbs-links-course';
 import {PAST_SIMPLE_COURSE_ID} from '@/lib/past-simple-learning';
 import {QUANTITY_COURSE_ID} from '@/lib/quantity-learning';
@@ -63,14 +63,38 @@ async function context(req:Request,courseId:string){
  const rankingMode=await getRankingMode(courseId),presentation:TeacherCourse={...stableCourse(course),studentGender:publicCourse(latest).studentGender,studentAccess:courseStudentAccess(latest),rankingMode};
  return {id,student,course:presentation,latest:{...stableCourse(latest),rankingMode},grade:latest.grade||'general',migrated};
 }
+type StoredAnswer={question:number;choice:number;correct:number};
+
 async function snapshot(student:any,course:TeacherCourse,grade='general',migrated:boolean|string=false){
- const db=database(),id=student?.id;let answers:any[]=[],reads:any[]=[],responses=new Map<number,string>();
- if(id){const [a,r,w]=await Promise.all([db.prepare('SELECT question,choice,correct FROM answers WHERE student=? ORDER BY question').bind(id).all(),db.prepare('SELECT lesson FROM reads WHERE student=?').bind(id).all(),db.prepare('SELECT question,response FROM student_sentence_answers WHERE student=? AND attempt=?').bind(id,student.attempt||1).all<{question:number;response:string}>()]);answers=a.results;reads=r.results;responses=new Map(w.results.map(row=>[row.question,row.response]));}
+ const db=database(),id=student?.id;let answers:StoredAnswer[]=[],reads:any[]=[],responses=new Map<number,string>();
+ if(id){const [a,r,w]=await Promise.all([db.prepare('SELECT question,choice,correct FROM answers WHERE student=? ORDER BY question').bind(id).all<StoredAnswer>(),db.prepare('SELECT lesson FROM reads WHERE student=?').bind(id).all(),db.prepare('SELECT question,response FROM student_sentence_answers WHERE student=? AND attempt=?').bind(id,student.attempt||1).all<{question:number;response:string}>()]);answers=a.results;reads=r.results;responses=new Map(w.results.map(row=>[row.question,row.response]));}
  const visible=publicCourse(course),orders=new Map<number,number[]>();
  if(id)visible.questions=await Promise.all(visible.questions.map(async q=>{if(q.kind==='audio-write'||q.kind==='sentence-write')return q;const order=await answerOrder(student.attempt>1?id+':attempt:'+student.attempt:id,course.id,q.id,q.options.length);orders.set(q.id,order);return {...q,options:order.map(i=>q.options[i])};}));
+ const writingFeedback=new Map<number,string>();
+ if(id&&course.id===PASSIVE_VOICE_COURSE_ID&&responses.size){
+  const improvements:{answer:StoredAnswer;choice:number;response:string}[]=[];
+  const questions=new Map(course.definition.questions.map(question=>[question.id,question]));
+  const attempt=student.attempt||1;
+  for(const answer of answers){
+   const question=questions.get(answer.question),response=responses.get(answer.question);
+   if(question?.kind!=='sentence-write'||response===undefined||answer.correct)continue;
+   const grade=evaluatePassiveWriting(question,response);
+   writingFeedback.set(question.id,grade.reason);
+   if(grade.correct)improvements.push({answer,choice:question.answer,response});
+  }
+  if(improvements.length){
+   const updated=await db.batch(improvements.map(({answer,choice,response})=>db.prepare(`UPDATE answers SET choice=?,correct=1
+    WHERE student=? AND question=? AND EXISTS(SELECT 1 FROM student_sessions WHERE student=? AND attempt=?)
+    AND EXISTS(SELECT 1 FROM student_sentence_answers WHERE student=? AND attempt=? AND question=? AND response=?)`)
+    .bind(choice,id,answer.question,id,attempt,id,attempt,answer.question,response)));
+   improvements.forEach(({answer,choice},index)=>{
+    if(updated[index].meta.changes){answer.choice=choice;answer.correct=1;}
+   });
+  }
+ }
  const results=await classroomResults(course,id),gameRequired=course.id===CHORES_COURSE_ID,gameData=gameRequired&&id?await gameSnapshot(id,student.attempt):{game:null,gameBest:null};
  const dictation=gameRequired?await dictationSnapshot(id,student?.attempt):null,dictationReady=!!id&&answers.length===course.definition.questions.length&&reads.length===course.definition.lessons.length,gameReady=dictationReady&&!!dictation?.completed;
- return {student:student?{id:student.id,name:student.name,completed:gameRequired&&(!gameData.gameBest||!dictation?.completed)?null:student.completed,attempt:student.attempt||1}:null,course:{...visible,grade},answers:answers.map(a=>{const q=course.definition.questions.find(q=>q.id===a.question),order=orders.get(a.question);return {...a,...(responses.has(a.question)?{response:responses.get(a.question)}:{}),choice:order?order.indexOf(a.choice):a.choice,answer:order&&q?order.indexOf(q.answer):q?.answer,reason:q?.reason,answerText:q?.options[q.answer]};}),reads:reads.map(r=>r.lesson),...results,...(gameRequired?{gameRequired:true,gameTotal:BALLOON_POINTS,dictationReady,dictation,gameReady,...gameData}:{}),...(migrated?{notice:typeof migrated==='string'?migrated:'أصبح الدرس 3 مشاهد قصيرة. نتيجتك السابقة محفوظة، ويمكنك تحسينها في المحاولة الجديدة.'}:{})};
+ return {student:student?{id:student.id,name:student.name,completed:gameRequired&&(!gameData.gameBest||!dictation?.completed)?null:student.completed,attempt:student.attempt||1}:null,course:{...visible,grade},answers:answers.map(a=>{const q=course.definition.questions.find(q=>q.id===a.question),order=orders.get(a.question);return {...a,...(responses.has(a.question)?{response:responses.get(a.question)}:{}),choice:order?order.indexOf(a.choice):a.choice,answer:order&&q?order.indexOf(q.answer):q?.answer,reason:writingFeedback.get(a.question)??q?.reason,answerText:q?.options[q.answer]};}),reads:reads.map(r=>r.lesson),...results,...(gameRequired?{gameRequired:true,gameTotal:BALLOON_POINTS,dictationReady,dictation,gameReady,...gameData}:{}),...(migrated?{notice:typeof migrated==='string'?migrated:'أصبح الدرس 3 مشاهد قصيرة. نتيجتك السابقة محفوظة، ويمكنك تحسينها في المحاولة الجديدة.'}:{})};
 }
 export async function GET(req:Request){try{const {student,course,grade,migrated}=await context(req,new URL(req.url).searchParams.get('course')||'life-stories');return reply(await snapshot(student,course,grade,migrated));}catch(e){console.error(e);return reply({error:'تعذّر تحميل الدرس والنتائج. حاول مجددًا.'},503);}}
 export async function POST(req:Request){const receivedAt=Date.now();try{
@@ -152,7 +176,8 @@ export async function POST(req:Request){const receivedAt=Date.now();try{
   const matched=submitted===null
    ?(await answerOrder(student.attempt>1?id+':attempt:'+student.attempt:id,course.id,q.id,q.options.length))[body.choice]
    :q.options.findIndex(option=>normalize(option)===submitted);
-  const correct=sentenceWrite?matched>=0:submitted===null?matched===q.answer:submitted===normalize(q.options[q.answer]);
+  const writingGrade=sentenceWrite&&courseId===PASSIVE_VOICE_COURSE_ID&&response!==null?evaluatePassiveWriting(q,response):null;
+  const correct=writingGrade?.correct??(sentenceWrite?matched>=0:submitted===null?matched===q.answer:submitted===normalize(q.options[q.answer]));
   const choice=sentenceWrite?(correct?q.answer:-1):matched<0?q.options.findIndex((_,i)=>i!==q.answer):matched;
   const elapsed=rankingUsesTime(course.rankingMode!)?parseSolveMs(body.elapsedMs):null;
   await db.batch([

@@ -49,7 +49,8 @@ export function PassiveVoiceWriteQuestion({question,answer,busy,last,onSubmit,on
   <div className="pv-write-source"><PassiveVoicePrompt text={question.prompt}/></div>
   <form onSubmit={submit} aria-busy={busy}>
    <label htmlFor={fieldId}>اكتب الجملة المحوّلة كاملة بالإنجليزية</label>
-   <textarea id={fieldId} dir="ltr" lang="en" rows={2} value={answer?.response??text}
+   <p id={fieldId+'-hint'} className="pv-write-hint">يُصحّح التحويل بحسب تركيب الجملة ومعناها، مع تجاهل اختلاف الترقيم.</p>
+   <textarea id={fieldId} aria-describedby={fieldId+'-hint'} dir="ltr" lang="en" rows={2} value={answer?.response??text}
     onChange={event=>setText(event.target.value)} readOnly={busy||!!answer}
     maxLength={PASSIVE_WRITING_MAX_LENGTH} autoComplete="off" autoCorrect="off" spellCheck={false}
     placeholder="Write the complete sentence." required/>

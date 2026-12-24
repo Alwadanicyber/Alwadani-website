@@ -150,6 +150,7 @@
  background:var(--pv-soft,var(--background));
 }
 .pv-write-question label {font-weight:700}
+.pv-write-question .pv-write-hint {margin:0;color:var(--muted-foreground);font-size:.9rem}
 .pv-write-question textarea {
  width:100%;
  min-height:5.5rem;
@@ -164,4 +165,4 @@
 .pv-write-question textarea:focus-visible {outline:2px solid var(--pv-ink,var(--primary));outline-offset:2px}
 .pv-write-question :is(.primary,.pv-write-next) {justify-self:start;min-height:44px}
 .pv-write-question .pv-answer-label {margin-block-end:.2rem;font-weight:700}
-.pv-write-question .pv-model-sentence {padding:.45rem .65rem;background:var(--card);border-radius:.55rem;overflow-wrap:anywhere}
+.pv-write-question .pv-model-sentence {padding:.45rem .65rem;background:var(--card);color:var(--foreground);border-radius:.55rem;overflow-wrap:anywhere}

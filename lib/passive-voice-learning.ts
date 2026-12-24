@@ -1,15 +1,23 @@
-import {normalizeSentence} from './tenses-learning';
-
 export const PASSIVE_VOICE_COURSE_ID='passive-voice-grade-9';
 export const PASSIVE_WRITING_MAX_LENGTH=300;
 
+const negativeContractions:Record<string,string>={
+ dont:'do not',doesnt:'does not',didnt:'did not',
+ isnt:'is not',arent:'are not',wasnt:'was not',werent:'were not',
+ hasnt:'has not',havent:'have not',hadnt:'had not',
+};
+
 export function normalizePassiveWriting(value:string){
- return normalizeSentence(value.replace(/[,،؟]/g,' '))
-  .replace(/\bdidn't\b/g,'did not')
-  .replace(/\bwasn't\b/g,'was not')
-  .replace(/\bweren't\b/g,'were not')
-  .replace(/\bhasn't\b/g,'has not')
-  .replace(/\bhaven't\b/g,'have not');
+ return value.normalize('NFKC').toLowerCase()
+  .replace(/\p{Cf}/gu,'')
+  .replace(/[’‘ʼ]/g,"'")
+  .replace(/\b(?:don|doesn|didn|isn|aren|wasn|weren|hasn|haven|hadn)[\p{P}\s]*t\b/gu,
+   contraction=>negativeContractions[contraction.replace(/[\p{P}\s]/gu,'')])
+  .replace(/\b([a-z]+)'ve\b/g,'$1 have')
+  .replace(/\b(you|we|they)'re\b/g,'$1 are')
+  .replace(/\bi'm\b/g,'i am')
+  .replace(/\p{P}/gu,' ')
+  .trim().replace(/\s+/g,' ');
 }
 
 export const objectExample=[
