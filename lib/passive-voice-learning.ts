@@ -22,7 +22,7 @@ export function normalizePassiveWriting(value:string){
 
 export const objectExample=[
  {part:'Ali',role:'الفاعل',explanation:'نسأل من فتح الباب؟ الجواب Ali، فهو من قام بالفعل.'},
- {part:'opened',role:'الفعل',explanation:'كلمة opened تعني «فتحَ». وهي تخبرنا بما فعله عليّ.'},
+ {part:'opened',role:'الفعل',explanation:'كلمة opened تعني «فتحَ». استُعملت هنا في التصريف الثاني، فنعرف أن الجملة في الماضي البسيط.'},
  {part:'the door.',role:'المفعول به',explanation:'نسأل ماذا فتح عليّ؟ الجواب the door. ننقل العبارة كاملة إلى بداية الجملة عند التحويل.'},
 ];
 
